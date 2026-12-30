@@ -328,15 +328,24 @@
     try { return chrome.runtime.getManifest().version; } catch (e) { return '?'; }
   }
 
+  function panelIconURL() {
+    try {
+      return (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function')
+        ? chrome.runtime.getURL('icons/icon48.png')
+        : '';
+    } catch (e) { return ''; }
+  }
+
   function buildPanelHTML() {
     const s = settings || {};
     const tr = s.translate || {};
     const ho = s.homeOptimize || {};
     const blackCount = (s.localBlacklist || []).length + (s.biliBlacklist || []).length;
     const tagCount = Object.keys(s.learnedTags || {}).length;
+    const iconUrl = panelIconURL();
     return `
       <div class="biliopt-panel-header">
-        <span class="biliopt-panel-title">🔧 B站优化助手 <em class="biliopt-panel-ver">v${panelVersion()}</em></span>
+        <span class="biliopt-panel-title">${iconUrl ? `<img class="biliopt-panel-icon" src="${iconUrl}" alt="">` : ''}<span>B站优化助手</span><em class="biliopt-panel-ver">v${panelVersion()}</em></span>
         <button class="biliopt-panel-toggle" title="折叠/展开">—</button>
       </div>
       <div class="biliopt-panel-body">

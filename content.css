@@ -178,13 +178,13 @@
   min-width: 0;
 }
 
-.biliopt-panel-title::before {
-  content: "";
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: conic-gradient(from -45deg, #4285f4 0deg 90deg, #ea4335 90deg 180deg, #fbbc05 180deg 270deg, #34a853 270deg 360deg);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.90);
+.biliopt-panel-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
 }
 
 .biliopt-panel-ver {
