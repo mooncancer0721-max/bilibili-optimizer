@@ -1,0 +1,393 @@
+/* B站优化助手 · 弹窗样式 v3.9.6
+   Google Material Design 3 (#0B57D0 / #F0F4F9 / #C2E7FF) + ChromeOS 浅色毛玻璃 */
+
+:root {
+  --g-bg: #f0f4f9;
+  --g-surface: rgba(255, 255, 255, 0.72);
+  --g-surface-container: rgba(233, 238, 246, 0.78);
+  --g-surface-high: rgba(248, 250, 253, 0.86);
+  --g-glass-rim: rgba(255, 255, 255, 0.90);
+  --g-ink: #1f1f1f;
+  --g-ink-2: #444746;
+  --g-ink-3: #747775;
+  --g-outline: rgba(116, 119, 117, 0.24);
+  --g-outline-btn: #c4c7c5;
+  --g-divider: rgba(31, 31, 31, 0.08);
+  --g-blue: #0b57d0;
+  --g-blue-hover: #0842a0;
+  --g-blue-container: rgba(211, 227, 253, 0.84);
+  --g-on-blue-container: #041e49;
+  --g-sky-container: rgba(194, 231, 255, 0.88);
+  --g-on-sky-container: #001d35;
+  --g-brand-blue: #4285f4;
+  --g-brand-red: #ea4335;
+  --g-brand-yellow: #fbbc05;
+  --g-brand-green: #34a853;
+  --g-yellow-container: rgba(254, 239, 195, 0.86);
+  --g-on-yellow-container: #472a00;
+  --g-green-container: rgba(206, 234, 214, 0.84);
+  --g-on-green-container: #072711;
+  --g-quad-bar: linear-gradient(90deg, #4285f4 0% 25%, #ea4335 25% 50%, #fbbc05 50% 75%, #34a853 75% 100%);
+  --g-quad-ring: conic-gradient(from -45deg, #4285f4 0deg 90deg, #ea4335 90deg 180deg, #fbbc05 180deg 270deg, #34a853 270deg 360deg);
+  --g-elev-1: 0 1px 2px rgba(0, 0, 0, 0.06), 0 1px 3px 1px rgba(0, 0, 0, 0.04);
+  --g-elev-2: 0 1px 2px rgba(0, 0, 0, 0.08), 0 4px 12px 2px rgba(11, 87, 208, 0.06);
+  --g-elev-3: 0 1px 3px rgba(11, 87, 208, 0.28), 0 4px 12px 2px rgba(11, 87, 208, 0.20);
+  --g-elev-4: 0 2px 6px rgba(11, 87, 208, 0.34), 0 8px 18px 2px rgba(11, 87, 208, 0.24);
+  --g-check-svg: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.4 8.3l3.1 3.1 6.1-6.5' fill='none' stroke='%230b57d0' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --g-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  width: 360px;
+  font-family: "Google Sans", "Roboto", "PingFang SC", "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  color: var(--g-ink);
+  -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(250px 180px at 96% -6%, rgba(66, 133, 244, 0.28), transparent 68%),
+    radial-gradient(220px 160px at -2% 10%, rgba(234, 67, 53, 0.16), transparent 66%),
+    radial-gradient(230px 170px at 82% 104%, rgba(52, 168, 83, 0.20), transparent 68%),
+    radial-gradient(200px 150px at 14% 96%, rgba(251, 188, 5, 0.22), transparent 66%),
+    var(--g-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Google Ink Ripple ---------- */
+.md-ripple-host { position: relative; overflow: hidden; }
+.md-ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: rgba(11, 87, 208, 0.16);
+  transform: scale(0);
+  opacity: 1;
+  animation: mdRipple 0.52s var(--g-ease) forwards;
+}
+.btn.primary .md-ripple { background: rgba(255, 255, 255, 0.30); }
+@keyframes mdRipple { to { transform: scale(3.6); opacity: 0; } }
+
+.pop { padding: 14px; }
+
+/* ---------- 头部 Hero 玻璃卡 ---------- */
+.pop-head {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 14px 12px;
+  border-radius: 20px;
+  background: var(--g-surface);
+  border: 1px solid var(--g-glass-rim);
+  box-shadow: var(--g-elev-2);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  margin-bottom: 12px;
+}
+
+.pop-head::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--g-quad-bar);
+}
+
+.pop-head .logo {
+  width: 38px;
+  height: 38px;
+  padding: 2px;
+  background: var(--g-quad-ring);
+  border-radius: 12px;
+  flex: 0 0 auto;
+  box-shadow: 0 2px 8px rgba(66, 133, 244, 0.20);
+}
+
+.pop-head .titles { flex: 1; min-width: 0; }
+
+.pop-head h1 {
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: -0.1px;
+  line-height: 1.25;
+  color: var(--g-ink);
+}
+
+.pop-head p {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--g-ink-2);
+}
+
+.pop-head .ver {
+  display: inline-block;
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--g-on-sky-container);
+  background: var(--g-sky-container);
+  border-radius: 999px;
+  padding: 1px 7px;
+  margin-left: 4px;
+  vertical-align: 1px;
+}
+
+/* ---------- Google Blue M3 Checkmark Switch ---------- */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 24px;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.switch input { opacity: 0; width: 0; height: 0; }
+
+.switch .slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #e1e3e1;
+  border: 2px solid var(--g-ink-3);
+  transition: background 0.2s var(--g-ease), border-color 0.2s var(--g-ease);
+}
+
+.switch .slider::before {
+  content: "";
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  left: 4.5px;
+  top: 4.5px;
+  border-radius: 50%;
+  background: var(--g-ink-3);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 11px 11px;
+  transition: transform 0.22s var(--g-ease), width 0.2s var(--g-ease), height 0.2s var(--g-ease), top 0.2s var(--g-ease), left 0.2s var(--g-ease), background-color 0.2s var(--g-ease);
+}
+
+.switch input:checked + .slider {
+  background: var(--g-blue);
+  border-color: var(--g-blue);
+}
+
+.switch input:checked + .slider::before {
+  width: 16px;
+  height: 16px;
+  left: 2px;
+  top: 2px;
+  background-color: #ffffff;
+  background-image: var(--g-check-svg);
+  transform: translateX(18px);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.20);
+}
+
+.switch input:focus-visible + .slider {
+  outline: 2px solid var(--g-blue);
+  outline-offset: 2px;
+}
+
+/* ---------- Google Tonal 统计卡片 ---------- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.stat {
+  padding: 12px 8px;
+  border-radius: 16px;
+  text-align: center;
+  border: 1px solid var(--g-glass-rim);
+  box-shadow: var(--g-elev-1);
+  backdrop-filter: blur(20px) saturate(175%);
+  -webkit-backdrop-filter: blur(20px) saturate(175%);
+}
+
+.stat:nth-child(1) { background: var(--g-blue-container); color: var(--g-on-blue-container); border-top: 2px solid var(--g-brand-blue); }
+.stat:nth-child(2) { background: var(--g-yellow-container); color: var(--g-on-yellow-container); border-top: 2px solid var(--g-brand-yellow); }
+.stat:nth-child(3) { background: var(--g-green-container); color: var(--g-on-green-container); border-top: 2px solid var(--g-brand-green); }
+
+.stat b {
+  display: block;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.3px;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+
+.stat b.sync {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.85;
+}
+
+.stat span {
+  display: block;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: 0.80;
+}
+
+/* ---------- 快捷开关列表 ---------- */
+.quick {
+  border-radius: 20px;
+  border: 1px solid var(--g-glass-rim);
+  background: var(--g-surface);
+  box-shadow: var(--g-elev-2);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  overflow: hidden;
+  margin-bottom: 13px;
+}
+
+.q-head {
+  padding: 11px 16px 5px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.25px;
+  color: var(--g-blue);
+}
+
+.q-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  font-size: 12.6px;
+  font-weight: 400;
+  color: var(--g-ink);
+  cursor: pointer;
+  transition: background 0.15s var(--g-ease);
+}
+
+.q-row + .q-row { border-top: 1px solid var(--g-divider); }
+.q-row:hover { background: rgba(11, 87, 208, 0.05); }
+.q-row span { flex: 1; }
+
+.q-row input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: #e1e3e1;
+  border: 2px solid var(--g-ink-3);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.2s var(--g-ease), border-color 0.2s var(--g-ease);
+}
+
+.q-row input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  left: 4px;
+  top: 4px;
+  border-radius: 50%;
+  background-color: var(--g-ink-3);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 10px 10px;
+  transition: transform 0.2s var(--g-ease), width 0.18s ease, height 0.18s ease, left 0.18s ease, top 0.18s ease, background-color 0.18s ease;
+}
+
+.q-row input[type="checkbox"]:checked {
+  background: var(--g-blue);
+  border-color: var(--g-blue);
+}
+
+.q-row input[type="checkbox"]:checked::after {
+  width: 14px;
+  height: 14px;
+  left: 2px;
+  top: 2px;
+  background-color: #ffffff;
+  background-image: var(--g-check-svg);
+  transform: translateX(18px);
+}
+
+.q-row input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--g-blue);
+  outline-offset: 2px;
+}
+
+/* ---------- Google Extended FAB + Outlined 按钮 ---------- */
+.actions { display: flex; gap: 9px; align-items: center; }
+
+.btn {
+  flex: 1;
+  height: 40px;
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--g-blue);
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid var(--g-outline-btn);
+  box-shadow: var(--g-elev-1);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: background 0.16s var(--g-ease), border-color 0.16s var(--g-ease), box-shadow 0.16s var(--g-ease);
+}
+
+.btn:hover {
+  background: rgba(11, 87, 208, 0.08);
+  border-color: rgba(11, 87, 208, 0.45);
+}
+
+.btn:active { transform: scale(0.985); }
+
+.btn:focus-visible {
+  outline: 2px solid var(--g-blue);
+  outline-offset: 2px;
+}
+
+/* Google Blue Extended FAB */
+.btn.primary {
+  flex: 1.65;
+  height: 42px;
+  border-radius: 16px;
+  border-color: transparent;
+  color: #ffffff;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  background: var(--g-blue);
+  box-shadow: var(--g-elev-3);
+}
+
+.btn.primary:hover {
+  background: var(--g-blue-hover);
+  box-shadow: var(--g-elev-4);
+  transform: translateY(-1px);
+}
+
+.btn:disabled { opacity: 0.55; cursor: wait; transform: none; }
+
+.hint {
+  margin-top: 10px;
+  min-height: 15px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--g-ink-2);
+  text-align: center;
+}

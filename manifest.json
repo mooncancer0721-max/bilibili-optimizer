@@ -1,0 +1,55 @@
+{
+  "manifest_version": 3,
+  "name": "B站优化助手",
+  "version": "3.9.7",
+  "description": "B站主页推荐优化：黑名单过滤、动漫番剧优先、标签学习推荐、兴趣聚类（本地机器学习，词条可自改）、不感兴趣学习与视频标签、失效视频补档、AI翻译（标题/简介/评论/弹幕）。作者：斧乃木余接",
+  "author": "斧乃木余接",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "*://*.bilibili.com/*",
+    "*://*.bilibili.tv/*",
+    "*://*.hdslb.com/*",
+    "https://www.biliplus.com/*",
+    "https://translate.googleapis.com/*",
+    "https://clients5.google.com/*",
+    "http://127.0.0.1:8091/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.bilibili.com/*",
+        "*://*.bilibili.tv/*"
+      ],
+      "js": [
+        "ml/interest-ml.js",
+        "ml/insight.js",
+        "subtitle-dual.js",
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_title": "B站优化助手"
+  },
+  "options_page": "options.html"
+}
