@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Bilibili Optimizer"
+  },
+  "extDescription": {
+    "message": "Local-first Bilibili feed optimizer: blacklist filtering, anime priority, tag learning, local ML interest clustering with editable terms, dislike learning, dead-video recovery & reuploads, and AI translation (titles/descriptions/comments/danmaku/subtitles). Author: Ononoki Yotsugi"
+  },
+  "actionTitle": {
+    "message": "Bilibili Optimizer"
+  }
+}

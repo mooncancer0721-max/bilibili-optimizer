@@ -4,44 +4,71 @@
 (function () {
   'use strict';
 
-  const TITLES = {
-    blacklist: ['黑名单', '同步 B站账号拉黑名单，或手动添加不想看到的 UP 主。'],
-    tags: ['标签偏好', '决定首页推荐里「想看的」和「不想看的」怎么算，改动即时生效。'],
-    home: ['主页优化', '对首页推荐流做过滤与标记，并补充页面上的辅助信息。'],
-    interest: ['兴趣聚类', '本地训练的 TF-IDF + 球面 k-means，把看过的视频聚成兴趣簇。'],
-    insight: ['本地洞察', '评论过滤、探索策略、视频速览、画面类型，全部在本机计算。'],
-    translate: ['翻译', '翻译标题、简介、评论和弹幕，相同文本走缓存不重复请求。']
+  const I18N = globalThis.XI18N;
+  const _t = (key, params) => (I18N && I18N.t ? I18N.t(key, params) : key);
+
+  const TITLE_KEYS = {
+    blacklist: ['opt.tab.blacklist', 'opt.sub.blacklist'],
+    tags: ['opt.tab.tags', 'opt.sub.tags'],
+    home: ['opt.tab.home', 'opt.sub.home'],
+    interest: ['opt.tab.interest', 'opt.sub.interest'],
+    insight: ['opt.tab.insight', 'opt.sub.insight'],
+    translate: ['opt.tab.translate', 'opt.sub.translate']
   };
 
   const titleEl = document.getElementById('page-title');
   const subEl = document.getElementById('page-sub');
   const searchInput = document.getElementById('search-input');
 
+  function syncHeaderForTab(tabKey) {
+    const keys = TITLE_KEYS[tabKey];
+    if (keys && titleEl && subEl) {
+      titleEl.textContent = _t(keys[0]);
+      subEl.textContent = _t(keys[1]);
+    }
+  }
+
+  function currentActiveTab() {
+    const active = document.querySelector('.tab.active');
+    return active && active.dataset ? active.dataset.tab : 'blacklist';
+  }
+
   // ---------- 切换时同步标题 ----------
   document.querySelectorAll('.tab').forEach(function (tab) {
     tab.addEventListener('click', function () {
-      const meta = TITLES[tab.dataset.tab];
-      if (meta && titleEl && subEl) {
-        titleEl.textContent = meta[0];
-        subEl.textContent = meta[1];
-      }
+      syncHeaderForTab(tab.dataset.tab);
     });
   });
 
   // ---------- 长说明折叠（超过 90 字默认收成 2 行）----------
+  const descToggles = [];
   document.querySelectorAll('.panels .desc').forEach(function (p) {
     if (p.textContent.trim().length < 90) return;
     p.classList.add('clamp');
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'desc-toggle';
-    btn.textContent = '展开说明';
+    btn.textContent = _t('opt.descExpand');
     btn.addEventListener('click', function () {
       const clamped = p.classList.toggle('clamp');
-      btn.textContent = clamped ? '展开说明' : '收起';
+      btn.textContent = clamped ? _t('opt.descExpand') : _t('opt.descCollapse');
     });
     p.insertAdjacentElement('afterend', btn);
+    descToggles.push({ p: p, btn: btn });
   });
+
+  function refreshLocaleUi() {
+    syncHeaderForTab(currentActiveTab());
+    descToggles.forEach(function (entry) {
+      const clamped = entry.p.classList.contains('clamp');
+      entry.btn.textContent = clamped ? _t('opt.descExpand') : _t('opt.descCollapse');
+    });
+  }
+
+  if (I18N && I18N.onChange) {
+    I18N.onChange(refreshLocaleUi);
+  }
+  refreshLocaleUi();
 
   // ---------- 设置项搜索 ----------
   if (searchInput) {

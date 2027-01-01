@@ -7,6 +7,7 @@ const path = require('path');
 const assert = require('assert');
 
 const pluginDir = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, '..');
+require(path.join(pluginDir, 'i18n.js'));
 const SD = require(path.join(pluginDir, 'subtitle-dual.js'));
 
 let passed = 0;

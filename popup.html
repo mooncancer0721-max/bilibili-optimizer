@@ -1,9 +1,9 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>B站优化助手</title>
+<title data-i18n="popup.pageTitle">B站优化助手</title>
 <link rel="stylesheet" href="popup.css">
 </head>
 <body>
@@ -12,8 +12,8 @@
   <header class="pop-head">
     <img class="logo" src="icons/icon48.png" alt="">
     <div class="titles">
-      <h1>B站优化助手</h1>
-      <p>主页推荐优化 <span class="ver">v3.9.7</span></p>
+      <h1 data-i18n="popup.pageTitle">B站优化助手</h1>
+      <p><span data-i18n="popup.subtitle">主页推荐优化</span> <span class="ver">v4.0.0</span></p>
     </div>
     <label class="switch">
       <input type="checkbox" id="master-switch">
@@ -24,41 +24,46 @@
   <div class="stats">
     <div class="stat">
       <b id="stat-black">-</b>
-      <span>黑名单</span>
+      <span data-i18n="popup.stat.black">黑名单</span>
     </div>
     <div class="stat">
       <b id="stat-tags">-</b>
-      <span>学习标签</span>
+      <span data-i18n="popup.stat.tags">学习标签</span>
     </div>
     <div class="stat">
-      <b id="stat-sync" class="sync">未同步</b>
-      <span>B站账号</span>
+      <b id="stat-sync" class="sync" data-i18n="popup.sync.unsynced">未同步</b>
+      <span data-i18n="popup.stat.sync">B站账号</span>
     </div>
   </div>
 
   <section class="quick">
-    <div class="q-head">快捷开关</div>
+    <div class="q-head" data-i18n="popup.quick.head">快捷开关</div>
     <label class="q-row">
-      <span>隐藏黑名单 UP 主</span>
+      <span data-i18n="popup.quick.hideBlack">隐藏黑名单 UP 主</span>
       <input type="checkbox" id="q-hide-black">
     </label>
     <label class="q-row">
-      <span>隐藏标题屏蔽词</span>
+      <span data-i18n="popup.quick.hideTitle">隐藏标题屏蔽词</span>
       <input type="checkbox" id="q-hide-title">
     </label>
     <label class="q-row">
-      <span>标记兴趣度</span>
+      <span data-i18n="popup.quick.markInterest">标记兴趣度</span>
       <input type="checkbox" id="q-mark-interest">
+    </label>
+    <label class="q-row q-lang-row">
+      <span data-i18n="lang.label">界面语言</span>
+      <select id="ui-lang" class="lang-select"></select>
     </label>
   </section>
 
   <div class="actions">
-    <button id="btn-sync" class="btn primary">同步B站黑名单</button>
-    <button id="btn-options" class="btn">设置</button>
+    <button id="btn-sync" class="btn primary" data-i18n="popup.btn.sync">同步B站黑名单</button>
+    <button id="btn-options" class="btn" data-i18n="popup.btn.options">设置</button>
   </div>
 
   <div class="hint" id="hint"></div>
 </div>
+<script src="i18n.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>

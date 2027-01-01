@@ -1,8 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "B站优化助手",
-  "version": "3.9.7",
-  "description": "B站主页推荐优化：黑名单过滤、动漫番剧优先、标签学习推荐、兴趣聚类（本地机器学习，词条可自改）、不感兴趣学习与视频标签、失效视频补档、AI翻译（标题/简介/评论/弹幕）。作者：斧乃木余接",
+  "name": "__MSG_extName__",
+  "version": "4.0.0",
+  "default_locale": "zh_CN",
+  "description": "__MSG_extDescription__",
   "author": "斧乃木余接",
   "icons": {
     "16": "icons/icon16.png",
@@ -28,6 +29,7 @@
         "*://*.bilibili.tv/*"
       ],
       "js": [
+        "i18n.js",
         "ml/interest-ml.js",
         "ml/insight.js",
         "subtitle-dual.js",
@@ -60,7 +62,7 @@
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     },
-    "default_title": "B站优化助手"
+    "default_title": "__MSG_actionTitle__"
   },
   "options_page": "options.html"
 }

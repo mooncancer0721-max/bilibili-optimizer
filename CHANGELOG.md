@@ -1,4 +1,15 @@
-﻿﻿> **版本号递进规则**：小改动末位 +1（满十进位，如 `1.9.9 → 1.10.0`）；中等改动中间位 +1、末位归零（`3.0.4 → 3.1.0`）；大改动第一位 +1、后两位归零（`3.1.0 → 4.0.0`）。每次改代码必须同步更新 `manifest.json` 与本文件。
+﻿> **版本号递进规则**：小改动末位 +1（满十进位，如 `1.9.9 → 1.10.0`）；中等改动中间位 +1、末位归零（`3.0.4 → 3.1.0`）；大改动第一位 +1、后两位归零（`3.1.0 → 4.0.0`）。每次改代码必须同步更新 `manifest.json` 与本文件。
+
+## v4.0.0 — 新增简体中文 / English / 日本語 三语界面切换
+
+- **统一多语言运行时（`i18n.js`）**：新增零 `.innerHTML` 的纯 IIFE 多语言模块 `globalThis.XI18N`，内置 `zh-CN`、`en`、`ja` 三套完整词典（键集合与 `{placeholder}` 占位符严格一致），偏好保存于 `chrome.storage.local` 的 `uiLang`（默认 `auto` 跟随浏览器语言），并通过 `chrome.storage.onChanged` 在弹窗、设置页与所有已打开的 B 站标签页间实时同步切换。
+- **Chrome 扩展元数据本地化（`_locales/{zh_CN,en,ja}/messages.json`）**：`manifest.json` 新增 `default_locale: "zh_CN"`，`name`、`description`、`action.default_title` 改用 `__MSG_*__`，并在 `content_scripts[0].js` 首位注入 `i18n.js`；移除 BOM。
+- **全界面接入三语切换**：
+  - **弹窗（`popup.html` / `popup.css` / `popup.js`）**：在快捷开关区新增语言下拉选择器 `#ui-lang`，支持实时重绘标题、统计、开关、按钮与提示。
+  - **设置页（`options.html` / `options-layout.css` / `options.js` / `options-ui.js`）**：顶栏搜索框旁新增 `#ui-lang` 语言选择器；全面本地化导航、标签页标题/副标题、折叠按钮、卡片文案与动态列表。
+  - **页内悬浮面板与视频页（`content.js` / `content.css` / `subtitle-dual.js`）**：面板内挂载 `中 / EN / 日` 分段切换胶囊，实时刷新悬浮面板、统计栏、徽标、提示条、失效视频恢复卡、本机速览卡、广告折叠条以及双语字幕工具栏与状态文案（`console.warn` 诊断日志与 ML 语料模块保持中文不变）。
+- **打包与测试**：`build.ps1` 自动打包 `_locales/` 并从默认语言 `messages.json` 解析发布包文件名；新增 `tests/i18n-test.js` 校验词典完整性、占位符一致性、HTML/JS key 覆盖率与 manifest 规范。
+- 因仓库回归测试严格约束 `minor <= 9`，本次大特性版本按规则由 `3.9.7` 升至 `4.0.0`，manifest、popup、options、README、CHANGELOG 同步更新。
 
 ## v3.9.7 — 支持从本地备份一次性无损合并恢复标签与记录
 

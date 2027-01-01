@@ -10,8 +10,12 @@
     console.error('[B站优化助手 options] 未处理的Promise拒绝:', e.reason);
   });
 
+  const I18N = globalThis.XI18N;
+  const _t = (key, params) => (I18N && I18N.t ? I18N.t(key, params) : key);
+
   let settings = null;
   let blackSource = {}; // mid -> 'bili' | 'local'，用于区分来源和删除
+  let blSyncing = false;
 
   // ============ 学习次数（v1.6.1） ============
   // 这里统计的是"学过多少次"，不是权重，也不封顶：
@@ -94,7 +98,42 @@
     if (el) el.addEventListener(event, handler);
   }
 
+  function renderAllDynamic() {
+    renderBlacklist();
+    renderFavTags();
+    renderDisTags();
+    renderTitleKeywords();
+    renderSuggestedKeywords();
+    renderLearnedTags();
+    renderDislikeTopics();
+    renderDislikeTags();
+    renderDeletedWords();
+    renderRecentActions();
+    renderInterest();
+    renderInsight();
+  }
+
+  function updateSyncNowBtn() {
+    const btn = document.getElementById('sync-now');
+    if (btn) btn.textContent = blSyncing ? _t('opt.bl.syncing') : _t('opt.bl.syncNow');
+  }
+
   async function load() {
+    if (I18N && I18N.init) {
+      try { await I18N.init(); } catch (e) { /* ignore */ }
+    }
+    if (I18N && I18N.applyDom) I18N.applyDom(document);
+    const langSel = document.getElementById('ui-lang');
+    if (I18N && I18N.bindLangSelect && langSel) I18N.bindLangSelect(langSel);
+    if (I18N && I18N.onChange) {
+      I18N.onChange(() => {
+        if (I18N.applyDom) I18N.applyDom(document);
+        updateSyncNowBtn();
+        if (settings) {
+          try { renderAllDynamic(); } catch (e) { /* ignore */ }
+        }
+      });
+    }
     try {
       if (chrome && chrome.runtime && chrome.runtime.sendMessage) {
         const resp = await chrome.runtime.sendMessage({ type: 'getSettings' });
@@ -148,18 +187,7 @@
     }
     try {
       fillForm();
-      renderBlacklist();
-      renderFavTags();
-      renderDisTags();
-      renderTitleKeywords();
-      renderSuggestedKeywords();
-      renderLearnedTags();
-      renderDislikeTopics();
-      renderDislikeTags();
-      renderDeletedWords();
-      renderRecentActions();
-      renderInterest();
-      renderInsight();
+      renderAllDynamic();
       loadInvalidStats();
       bindStorageSync();
     } catch (e) {
@@ -252,11 +280,11 @@
       const key = item.src === 'bili' ? 'b' + item.mid : 'l' + item.mid + item.name;
       div.innerHTML = `
         <div class="info">
-          <span class="name">${escapeHtml(item.name || '(无昵称)')}</span>
+          <span class="name">${escapeHtml(item.name || _t('common.unnamed'))}</span>
           ${item.mid ? `<span class="uid">UID ${item.mid}</span>` : ''}
-          <span class="tag-src">${item.src === 'bili' ? 'B站账号' : '本地'}</span>
+          <span class="tag-src">${item.src === 'bili' ? _t('opt.bl.srcBili') : _t('opt.bl.srcLocal')}</span>
         </div>
-        <span class="del" data-key="${key}">✕ 删除</span>`;
+        <span class="del" data-key="${key}">${_t('opt.bl.delBtn')}</span>`;
       div.querySelector('.del').addEventListener('click', () => removeBlack(key));
       listEl.appendChild(div);
     });
@@ -277,10 +305,10 @@
   bind('dislike-tag-clear', 'click', async () => {
     const total = Object.keys(settings.dislikeTags || {}).length;
     if (!total) return;
-    if (!confirm('清空「点过不感兴趣的视频标签」？\n只删除这份标签记录，已经学到的主题词不受影响。')) return;
+    if (!confirm(_t('opt.dislike.clearTagsConfirm'))) return;
     settings.dislikeTags = {};
     await saveAndRender();
-    showSaveStatus('✅ 已清空视频标签');
+    showSaveStatus(_t('opt.dislike.clearTagsOk'));
   });
 
   // 同步B站黑名单
@@ -288,27 +316,29 @@
     const btn = document.getElementById('sync-now');
     const status = document.getElementById('sync-status');
     btn.disabled = true;
-    btn.textContent = '🔄 同步中…';
-    status.textContent = '正在读取B站账号黑名单…';
+    blSyncing = true;
+    updateSyncNowBtn();
+    status.textContent = _t('opt.bl.reading');
     status.style.color = '#f59e0b';
     try {
       const resp = await chrome.runtime.sendMessage({ type: 'syncBiliBlacklist' });
       if (resp && resp.ok) {
         settings.biliBlacklist = resp.list;
         await chrome.runtime.sendMessage({ type: 'saveSettings', settings: { biliBlacklist: resp.list } });
-        status.textContent = '✅ 已同步 ' + resp.list.length + ' 人';
+        status.textContent = _t('opt.bl.synced', { n: resp.list.length });
         status.style.color = '#4ade80';
         renderBlacklist();
       } else {
-        status.textContent = '⚠ ' + (resp && resp.error ? resp.error : '失败，请确认已登录B站');
+        status.textContent = _t('opt.bl.syncFail', { msg: resp && resp.error ? resp.error : _t('opt.bl.syncFailDefault') });
         status.style.color = '#ff5c5c';
       }
     } catch (err) {
-      status.textContent = '⚠ ' + err.message;
+      status.textContent = _t('opt.bl.syncFail', { msg: err.message });
       status.style.color = '#ff5c5c';
     }
     btn.disabled = false;
-    btn.textContent = '🔄 立即同步';
+    blSyncing = false;
+    updateSyncNowBtn();
   });
 
   // 导入文件
@@ -321,7 +351,7 @@
     const text = await file.text();
     const list = parseBlacklistFile(text, file.name);
     if (!list.length) {
-      alert('未解析到有效条目，请检查文件格式（每行一个昵称或UID）');
+      alert(_t('opt.bl.importEmpty'));
       return;
     }
     const merged = (settings.localBlacklist || []).concat(list);
@@ -334,7 +364,7 @@
       return true;
     });
     await saveAll();
-    alert('✅ 已导入 ' + list.length + ' 条黑名单');
+    alert(_t('opt.bl.importOk', { n: list.length }));
     renderBlacklist();
     e.target.value = '';
   });
@@ -387,7 +417,7 @@
     const blob = new Blob([lines], { type: 'text/plain;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'b站黑名单导出.txt';
+    a.download = _t('opt.bl.exportFilename');
     a.click();
     URL.revokeObjectURL(a.href);
   });
@@ -506,50 +536,47 @@
       row.appendChild(ghostBtn);
 
       const askText = f.already
-        ? '⚠ 屏蔽词「<b>' + escapeHtml(f.kw) + '</b>」和学习标签「<b>' + escapeHtml(f.better) +
-          '</b>」只差一个字，多半是错字；「' + escapeHtml(f.better) + '」已经在列表里了，这条可以删掉。'
-        : '⚠ 屏蔽词「<b>' + escapeHtml(f.kw) + '</b>」和学习标签「<b>' + escapeHtml(f.better) +
-          '</b>」×' + f.count + ' 只差一个字，可能是同音错字，这样匹配不到标题里的「' + escapeHtml(f.better) + '」。';
-      // 点「改成…」只是进入确认状态，不会立刻改：可以选「确定更改」或「取消更改」（v1.6.8）
+        ? _t('opt.typo.askAlready', { kw: f.kw, better: f.better })
+        : _t('opt.typo.askReplace', { kw: f.kw, better: f.better, count: f.count });
       const confirmText = f.already
-        ? '确认把屏蔽词「<b>' + escapeHtml(f.kw) + '</b>」删掉？列表里已经有「' + escapeHtml(f.better) + '」了。'
-        : '确认把屏蔽词「<b>' + escapeHtml(f.kw) + '</b>」改成「<b>' + escapeHtml(f.better) + '</b>」？';
+        ? _t('opt.typo.confirmAlready', { kw: f.kw, better: f.better })
+        : _t('opt.typo.confirmReplace', { kw: f.kw, better: f.better });
 
       const apply = async () => {
         if (f.already) {
           settings.titleBlockKeywords = (settings.titleBlockKeywords || []).filter(k => k !== f.kw);
           await saveAndRender();
-          showSaveStatus('✅ 已删除多余的同音词「' + f.kw + '」');
+          showSaveStatus(_t('opt.typo.doneDel', { kw: f.kw }));
           return;
         }
         settings.titleBlockKeywords = [...new Set((settings.titleBlockKeywords || [])
           .map(k => (k === f.kw ? f.better : k)))];
         await saveAndRender();
-        showSaveStatus('✅ 已把「' + f.kw + '」改成「' + f.better + '」');
+        showSaveStatus(_t('opt.typo.doneReplace', { kw: f.kw, better: f.better }));
       };
 
       const showConfirm = () => {
-        textEl.innerHTML = confirmText;
-        mainBtn.textContent = f.already ? '确定删除' : '确定更改';
+        textEl.textContent = confirmText;
+        mainBtn.textContent = f.already ? _t('opt.typo.btnConfirmDel') : _t('opt.typo.btnConfirmReplace');
         mainBtn.onclick = apply;
-        ghostBtn.textContent = '取消更改';
-        ghostBtn.title = '什么都不改，回到原来的提示';
+        ghostBtn.textContent = _t('opt.typo.btnCancel');
+        ghostBtn.title = _t('opt.typo.btnCancelTip');
         ghostBtn.onclick = showAsk;
       };
 
       const showAsk = () => {
-        textEl.innerHTML = askText;
-        mainBtn.textContent = f.already ? '删除「' + f.kw + '」' : '改成「' + f.better + '」';
-        mainBtn.title = '点一下会先问你要不要改';
+        textEl.textContent = askText;
+        mainBtn.textContent = f.already ? _t('opt.typo.btnDel', { kw: f.kw }) : _t('opt.typo.btnReplace', { better: f.better });
+        mainBtn.title = _t('opt.typo.btnAskTip');
         mainBtn.onclick = showConfirm;
         // 「不更改」：我就要这么写，别再提示了（v1.6.7）
-        ghostBtn.textContent = '不更改';
-        ghostBtn.title = '保留「' + f.kw + '」，以后不再提示这个词';
+        ghostBtn.textContent = _t('opt.typo.btnIgnore');
+        ghostBtn.title = _t('opt.typo.btnIgnoreTip', { kw: f.kw });
         ghostBtn.onclick = async () => {
           if (!Array.isArray(settings.titleTypoIgnored)) settings.titleTypoIgnored = [];
           if (!settings.titleTypoIgnored.includes(f.kw)) settings.titleTypoIgnored.push(f.kw);
           await saveAndRender();
-          showSaveStatus('✅ 已保留「' + f.kw + '」，以后不再提示这个词');
+          showSaveStatus(_t('opt.typo.doneIgnore', { kw: f.kw }));
         };
       };
 
@@ -620,17 +647,17 @@
     if (countEl) countEl.textContent = words.length;
     listEl.innerHTML = '';
     if (!words.length) {
-      listEl.innerHTML = '<div class="empty">还没有删除过词条：在上面两个列表里点 ✕ 的词会记在这里，之后不会再被自动学回来</div>';
+      listEl.innerHTML = '<div class="empty">' + escapeHtml(_t('opt.dislike.deletedEmpty')) + '</div>';
       return;
     }
     words.forEach(([word]) => {
       const chip = document.createElement('span');
       chip.className = 'chip deleted-word';
-      chip.innerHTML = `${escapeHtml(word)} <span class="restore" title="恢复：以后点不感兴趣时还会正常学习这个词">恢复</span>`;
+      chip.innerHTML = `${escapeHtml(word)} <span class="restore" title="${escapeHtml(_t('opt.dislike.restoreTip'))}">${escapeHtml(_t('common.restore'))}</span>`;
       chip.querySelector('.restore').addEventListener('click', async () => {
         restoreDeletedWord(word);
         await saveAndRender();
-        showSaveStatus('✅ 已恢复「' + word + '」，以后会正常学习');
+        showSaveStatus(_t('opt.dislike.restored', { word }));
       });
       listEl.appendChild(chip);
     });
@@ -645,13 +672,13 @@
     if (countEl) countEl.textContent = topics.length;
     listEl.innerHTML = '';
     if (!topics.length) {
-      listEl.innerHTML = '<div class="empty">还没有学习记录：下次点「不感兴趣」会自动记住同类视频的主题</div>';
+      listEl.innerHTML = '<div class="empty">' + escapeHtml(_t('opt.dislike.topicsEmpty')) + '</div>';
       return;
     }
     topics.forEach(([topic, count]) => {
       const chip = document.createElement('span');
       chip.className = 'chip dis';
-      chip.innerHTML = `${escapeHtml(topic)} <span class="cnt">×${count}</span><span class="x" title="删除（视频标签记录里的同名词一起删）">✕</span>`;
+      chip.innerHTML = `${escapeHtml(topic)} <span class="cnt">×${count}</span><span class="x" title="${escapeHtml(_t('opt.dislike.topicDelTip'))}">✕</span>`;
       chip.querySelector('.x').addEventListener('click', async () => {
         // 两份记录一起删：只删这份的话，下面「点过不感兴趣的视频标签」里
         // 还是同一个词，看着像没删掉
@@ -661,9 +688,9 @@
         // 这里能立刻发现并提示，而不是等用户刷新才发现词条还在
         const still = await storedHasDislikeWord(topic);
         if (still === true) {
-          showSaveStatus('⚠ 「' + topic + '」又被写回存储了，请关掉其他 B站 标签页后重试');
+          showSaveStatus(_t('opt.dislike.writeback', { word: topic }));
         } else if (still === false) {
-          showSaveStatus('✅ 已删除「' + topic + '」' + (hit.tags ? '（视频标签记录里的同名词一起删了）' : ''));
+          showSaveStatus(_t(hit.tags ? 'opt.dislike.deletedBothFromTopic' : 'opt.dislike.deletedOne', { word: topic }));
         }
       });
       listEl.appendChild(chip);
@@ -679,15 +706,15 @@
     if (countEl) countEl.textContent = tags.length;
     listEl.innerHTML = '';
     if (!tags.length) {
-      listEl.innerHTML = '<div class="empty">还没有记录：点「不感兴趣」后，那条视频自带的标签会出现在这里</div>';
+      listEl.innerHTML = '<div class="empty">' + escapeHtml(_t('opt.dislike.tagsEmpty')) + '</div>';
       return;
     }
     tags.forEach(([tag, count]) => {
       const chip = document.createElement('span');
       chip.className = 'chip dtag';
-      chip.innerHTML = `${escapeHtml(tag)} <span class="cnt" title="出现在不感兴趣视频里的次数">×${count}</span>
-        <span class="plus" title="加入「不感兴趣词」，之后同类视频会被隐藏">＋</span>
-        <span class="x" title="删除（不感兴趣词里的同名词一起删）">✕</span>`;
+      chip.innerHTML = `${escapeHtml(tag)} <span class="cnt" title="${escapeHtml(_t('opt.dislike.tagCntTip'))}">×${count}</span>
+        <span class="plus" title="${escapeHtml(_t('opt.dislike.tagPlusTip'))}">＋</span>
+        <span class="x" title="${escapeHtml(_t('opt.dislike.tagDelTip'))}">✕</span>`;
       chip.querySelector('.plus').addEventListener('click', () => {
         if (!settings.dislikeTopics || typeof settings.dislikeTopics !== 'object') settings.dislikeTopics = {};
         // 直接给到隐藏门槛（4），不用再点两次才生效
@@ -695,7 +722,7 @@
         // 手动加回来 = 反悔了，把"已删除"标记去掉，以后照常学习（v1.7.0）
         restoreDeletedWord(tag);
         saveAndRender();
-        showSaveStatus('✅ 已加入不感兴趣词：「' + tag + '」');
+        showSaveStatus(_t('opt.dislike.addedTopic', { tag }));
       });
       chip.querySelector('.x').addEventListener('click', async () => {
         // 反过来也一样：这个 tag 如果已经是不感兴趣词，一起删掉
@@ -703,9 +730,9 @@
         await saveAndRender();
         const still = await storedHasDislikeWord(tag);
         if (still === true) {
-          showSaveStatus('⚠ 「' + tag + '」又被写回存储了，请关掉其他 B站 标签页后重试');
+          showSaveStatus(_t('opt.dislike.writeback', { word: tag }));
         } else if (still === false) {
-          showSaveStatus('✅ 已删除「' + tag + '」' + (hit.topics ? '（不感兴趣词里的同名词一起删了）' : ''));
+          showSaveStatus(_t(hit.topics ? 'opt.dislike.deletedBothFromTag' : 'opt.dislike.deletedOne', { word: tag }));
         }
       });
       listEl.appendChild(chip);
@@ -721,7 +748,7 @@
     if (countEl) countEl.textContent = actions.length;
     listEl.innerHTML = '';
     if (!actions.length) {
-      listEl.innerHTML = '<div class="empty">还没有记录：在主页点「不感兴趣」后会出现在这里</div>';
+      listEl.innerHTML = '<div class="empty">' + escapeHtml(_t('opt.recent.empty')) + '</div>';
       return;
     }
     actions.forEach((a) => {
@@ -734,16 +761,17 @@
       const topics = Object.keys(a.topics || {});
       const authors = Object.keys(a.authors || {});
       const tags = Object.keys(a.tags || {});
+      const sep = _t('opt.recent.sep');
       const detail = [];
-      if (topics.length) detail.push('主题：' + topics.slice(0, 5).map(escapeHtml).join('、'));
-      if (tags.length) detail.push('标签：' + tags.slice(0, 5).map(escapeHtml).join('、'));
-      if (authors.length) detail.push('UP：' + authors.slice(0, 3).map(escapeHtml).join('、'));
+      if (topics.length) detail.push(_t('opt.recent.topics', { list: topics.slice(0, 5).map(escapeHtml).join(sep) }));
+      if (tags.length) detail.push(_t('opt.recent.tags', { list: tags.slice(0, 5).map(escapeHtml).join(sep) }));
+      if (authors.length) detail.push(_t('opt.recent.authors', { list: authors.slice(0, 3).map(escapeHtml).join(sep) }));
       row.innerHTML = `
         <div class="recent-main">
-          <div class="recent-title" title="${escapeHtml(a.title || '')}">${escapeHtml(a.title || '(无标题)')}</div>
-          <div class="recent-meta">${escapeHtml(timeStr)}${a.fromTags ? ' · 含真实tag' : ''} ${detail.length ? ' · ' + detail.join(' · ') : ' · 未学到新词'}</div>
+          <div class="recent-title" title="${escapeHtml(a.title || '')}">${escapeHtml(a.title || _t('common.untitled'))}</div>
+          <div class="recent-meta">${escapeHtml(timeStr)}${a.fromTags ? escapeHtml(_t('opt.recent.fromTags')) : ''} ${detail.length ? ' · ' + detail.join(' · ') : escapeHtml(_t('opt.recent.noNew'))}</div>
         </div>
-        <button class="btn mini recent-undo" data-id="${escapeHtml(a.id || '')}">撤销</button>
+        <button class="btn mini recent-undo" data-id="${escapeHtml(a.id || '')}">${escapeHtml(_t('opt.recent.undo'))}</button>
       `;
       row.querySelector('.recent-undo').addEventListener('click', () => undoRecentAction(a.id));
       listEl.appendChild(row);
@@ -794,18 +822,18 @@
     const list = settings.suggestedKeywords || [];
     listEl.innerHTML = '';
     if (!list.length) {
-      listEl.innerHTML = '<div class="empty">暂无建议词（遇到和你喜好重叠的词，或连续点 3 次以上「不感兴趣」后自动分析，会列在这里）</div>';
+      listEl.innerHTML = '<div class="empty">' + escapeHtml(_t('opt.sug.empty')) + '</div>';
       return;
     }
     list.forEach((tag, idx) => {
       const chip = document.createElement('span');
       chip.className = 'chip title';
-      chip.innerHTML = `${escapeHtml(tag)} <span class="ok" title="采纳为屏蔽词">✓</span> <span class="x" title="忽略">✕</span>`;
+      chip.innerHTML = `${escapeHtml(tag)} <span class="ok" title="${escapeHtml(_t('opt.sug.acceptTip'))}">✓</span> <span class="x" title="${escapeHtml(_t('opt.sug.ignoreTip'))}">✕</span>`;
       chip.querySelector('.ok').addEventListener('click', () => {
         settings.titleBlockKeywords = [...new Set([...(settings.titleBlockKeywords || []), tag])];
         settings.suggestedKeywords.splice(idx, 1);
         saveAndRender();
-        showSaveStatus('✅ 已采纳：' + tag);
+        showSaveStatus(_t('opt.sug.acceptedOne', { tag }));
       });
       chip.querySelector('.x').addEventListener('click', () => {
         settings.suggestedKeywords.splice(idx, 1);
@@ -821,15 +849,15 @@
     const listEl = document.getElementById('learned-list');
     listEl.innerHTML = '';
     if (!learned.length) {
-      listEl.innerHTML = '<div class="empty">暂无学习数据，多浏览视频会自动学习标签</div>';
+      listEl.innerHTML = '<div class="empty">' + escapeHtml(_t('opt.learned.empty')) + '</div>';
       return;
     }
     learned.forEach(([tag, count]) => {
       const chip = document.createElement('span');
       chip.className = 'chip';
-      chip.innerHTML = `${escapeHtml(tag)} <span class="cnt" title="学习次数（不封顶）">×${count}</span>
-        <span class="x" title="加入喜欢">❤</span>
-        <span class="x" title="加入不喜欢">🚫</span>`;
+      chip.innerHTML = `${escapeHtml(tag)} <span class="cnt" title="${escapeHtml(_t('opt.learned.cntTip'))}">×${count}</span>
+        <span class="x" title="${escapeHtml(_t('opt.learned.addFavTip'))}">❤</span>
+        <span class="x" title="${escapeHtml(_t('opt.learned.addDisTip'))}">🚫</span>`;
       const xs = chip.querySelectorAll('.x');
       xs[0].addEventListener('click', () => {
         // 已经在喜欢列表里 → 权重 +1（封顶 10）；否则加入并给默认权重
@@ -855,7 +883,7 @@
     const listEl = document.getElementById(id);
     listEl.innerHTML = '';
     if (!tags.length) {
-      listEl.innerHTML = '<div class="empty">暂无标签</div>';
+      listEl.innerHTML = '<div class="empty">' + escapeHtml(_t('opt.tags.empty')) + '</div>';
       return;
     }
     tags.forEach((tag, idx) => {
@@ -864,8 +892,8 @@
       if (type === 'fav') {
         // 喜欢的标签带权重输入：1-10，越高首页越不容易把这类视频藏掉
         const w = favWeightOfLocal(tag);
-        chip.innerHTML = `${escapeHtml(tag)} <input class="w" type="number" min="1" max="${FAV_WEIGHT_MAX}" step="1" value="${w}" title="喜欢权重（1-${FAV_WEIGHT_MAX}）：越高，首页上这类视频越不会被隐藏">
-          <span class="x" title="删除">✕</span>`;
+        chip.innerHTML = `${escapeHtml(tag)} <input class="w" type="number" min="1" max="${FAV_WEIGHT_MAX}" step="1" value="${w}" title="${escapeHtml(_t('opt.tags.favWeightTip', { max: FAV_WEIGHT_MAX }))}">
+          <span class="x" title="${escapeHtml(_t('opt.tags.delTip'))}">✕</span>`;
         const input = chip.querySelector('input.w');
         if (input) {
           input.addEventListener('change', () => {
@@ -877,7 +905,7 @@
           input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
         }
       } else {
-        chip.innerHTML = `${escapeHtml(tag)} <span class="x" title="删除">✕</span>`;
+        chip.innerHTML = `${escapeHtml(tag)} <span class="x" title="${escapeHtml(_t('opt.tags.delTip'))}">✕</span>`;
       }
       chip.querySelector('.x').addEventListener('click', () => {
         if (type === 'fav') {
@@ -916,7 +944,7 @@
   // 清空全部屏蔽词（用于清掉早期自动学习误加的词）
   bind('title-block-clear', 'click', () => {
     if (!(settings.titleBlockKeywords || []).length) return;
-    if (!confirm('确定清空全部标题屏蔽词？清空后主页被隐藏的视频会重新显示。')) return;
+    if (!confirm(_t('opt.tags.blockClearConfirm'))) return;
     settings.titleBlockKeywords = [];
     saveAndRender();
   });
@@ -928,7 +956,7 @@
     settings.titleBlockKeywords = [...new Set([...(settings.titleBlockKeywords || []), ...list])];
     settings.suggestedKeywords = [];
     saveAndRender();
-    showSaveStatus('✅ 已采纳 ' + list.length + ' 个屏蔽词');
+    showSaveStatus(_t('opt.sug.acceptedMany', { n: list.length }));
   });
   bind('suggested-clear', 'click', () => {
     settings.suggestedKeywords = [];
@@ -944,7 +972,7 @@
     const total = Object.keys(settings.dislikeTopics || {}).length +
                   Object.keys(settings.dislikeAuthors || {}).length;
     if (!total) return;
-    if (!confirm('清空不感兴趣的学习记录，以及由它产生的建议屏蔽词？\n清空后同类视频会重新出现。')) return;
+    if (!confirm(_t('opt.dislike.clearTopicsConfirm'))) return;
     settings.dislikeTopics = {};
     settings.dislikeAuthors = {};
     settings.recentActions = [];
@@ -959,9 +987,9 @@
     const left = await countStoredDislikeTokens();
     if (left === null) return;
     if (left > 0) {
-      showSaveStatus('⚠ 清空未生效（存储里还有 ' + left + ' 条），请重新加载扩展后重试');
+      showSaveStatus(_t('opt.dislike.clearTopicsLeft', { n: left }));
     } else {
-      showSaveStatus('✅ 已清空学习记录');
+      showSaveStatus(_t('opt.dislike.clearTopicsOk'));
     }
   });
   bind('dislike-use-tags', 'change', (e) => {
@@ -975,7 +1003,7 @@
   });
   bind('recent-clear', 'click', () => {
     if (!(settings.recentActions || []).length) return;
-    if (!confirm('清空「最近操作」列表？已经学到的主题词不会跟着删除。')) return;
+    if (!confirm(_t('opt.recent.clearConfirm'))) return;
     settings.recentActions = [];
     saveAndRender();
   });
@@ -1026,17 +1054,17 @@
   // 上次训练时间：显示相对时间，比一串时间戳直观
   function formatAgo(ts) {
     const n = Number(ts);
-    if (!Number.isFinite(n) || n <= 0) return '未训练';
+    if (!Number.isFinite(n) || n <= 0) return _t('opt.interest.untrained');
     const diff = Date.now() - n;
-    if (diff < 0) return '刚刚';
+    if (diff < 0) return _t('opt.interest.agoJust');
     const min = Math.floor(diff / 60000);
-    if (min < 1) return '刚刚';
-    if (min < 60) return min + ' 分钟前';
+    if (min < 1) return _t('opt.interest.agoJust');
+    if (min < 60) return _t('opt.interest.agoMin', { n: min });
     const hour = Math.floor(min / 60);
-    if (hour < 24) return hour + ' 小时前';
+    if (hour < 24) return _t('opt.interest.agoHour', { n: hour });
     const day = Math.floor(hour / 24);
-    if (day < 30) return day + ' 天前';
-    return new Date(n).toLocaleDateString('zh-CN');
+    if (day < 30) return _t('opt.interest.agoDay', { n: day });
+    return new Date(n).toLocaleDateString(I18N && I18N.getLang ? I18N.getLang() : 'zh-CN');
   }
 
   // 存储里的语料条数（含「有点过但没标题」的脏记录时要如实反映，否则用户以为训练没生效）
@@ -1054,22 +1082,21 @@
     const silEl = interestEl('interest-sil');
     if (silEl) silEl.textContent = model && Number.isFinite(model.silhouette) ? model.silhouette.toFixed(3) : '-';
     const rankEl = interestEl('interest-ranker');
-    if (rankEl) rankEl.textContent = model ? (model.ranker ? String(model.rankerSamples || 0) : '未训练') : '-';
+    if (rankEl) rankEl.textContent = model ? (model.ranker ? String(model.rankerSamples || 0) : _t('opt.interest.untrained')) : '-';
     const upEl = interestEl('interest-updated');
-    if (upEl) upEl.textContent = model ? formatAgo(model.updatedAt) : '未训练';
+    if (upEl) upEl.textContent = model ? formatAgo(model.updatedAt) : _t('opt.interest.untrained');
 
-    // 让人知道「为什么现在是 2 簇、还要看多少才变多」
+    // 让人知道「为什么现在是 2 簇、还要看多少才变多」（语料最多可分出 cap 个簇）
     const nextEl = interestEl('interest-next');
     if (nextEl) {
       const n = watchLogCount(s);
       const cap = Math.floor(n / 2);
       const now = model && model.k ? model.k : 0;
       if (n < 6) {
-        nextEl.textContent = '至少需要 6 条观看语料才会开始训练，现在 ' + n + ' 条，再记 ' + (6 - n) + ' 条。';
+        nextEl.textContent = _t('opt.interest.nextNeed', { n, left: 6 - n });
       } else {
         const extra = INTEREST_REBUILD_STEP - (n % INTEREST_REBUILD_STEP);
-        nextEl.textContent = '语料 ' + n + ' 条，最多可分出 ' + cap + ' 个簇（当前 ' + now + ' 个）。'
-          + '再记 ' + extra + ' 条观看就会自动重训；簇数由轮廓系数决定，语料越多样越容易多分出一簇。';
+        nextEl.textContent = _t('opt.interest.nextTrained', { n, cap, now, extra });
       }
     }
 
@@ -1103,11 +1130,11 @@
     renderHiddenClusters(all, hidden);
     if (cntEl) cntEl.textContent = clusters.length ? String(clusters.length) : '';
     if (!clusters.length) {
-      list.innerHTML = '<div class="empty">' + (model
-        ? '模型里没有簇——语料太集中，算法判定只该有一类。多看几类视频再来。'
+      list.innerHTML = '<div class="empty">' + escapeHtml(model
+        ? _t('opt.cluster.emptySingle')
         : (watchLogCount(settings) < 6
-          ? '语料还不够（少于 6 条）。在B站首页逛逛、点开几个视频，插件会自己记录。'
-          : '还没有训练过。点上面的「立即重新训练」。')) + '</div>';
+          ? _t('opt.cluster.emptyFew')
+          : _t('opt.cluster.emptyUntrained'))) + '</div>';
       return;
     }
     list.innerHTML = clusters.map(c => {
@@ -1117,7 +1144,7 @@
       const share = Number.isFinite(c.share) ? Math.round(c.share * 100) : 0;
       // 代表词里挑几个权重最高的当名字，剩下的当标签展示
       const words = terms.map(t => InterestMLPage.termText(t));
-      const name = words.slice(0, 3).join(' · ') || ('簇 ' + (Number(c.id) + 1));
+      const name = words.slice(0, 3).join(' · ') || _t('opt.cluster.defaultName', { n: Number(c.id) + 1 });
       const weights = interestTermWeights(c);
       const chips = terms.map(t => chipHTML(sig, t, weights[String(t).toLowerCase()] || 0)).join('') + addChipHTML(sig);
       const examples = (Array.isArray(c.examples) ? c.examples : []).slice(0, 3)
@@ -1128,8 +1155,8 @@
         '<div class="cluster-head">' +
           '<span class="cluster-name">' + escapeHtml(name) + '</span>' +
           '<span class="cluster-share">' + share + '%</span>' +
-          '<span class="cluster-meta">' + size + ' 条 · ' + feats + ' 个特征词</span>' +
-          '<button class="cluster-del" data-sig="' + escapeHtml(sig) + '" title="删掉这个兴趣簇（词条与推送一起停用，可在下面恢复）">删除簇</button>' +
+          '<span class="cluster-meta">' + escapeHtml(_t('opt.cluster.meta', { size, feats })) + '</span>' +
+          '<button class="cluster-del" data-sig="' + escapeHtml(sig) + '" title="' + escapeHtml(_t('opt.cluster.delTip')) + '">' + escapeHtml(_t('opt.cluster.del')) + '</button>' +
         '</div>' +
         '<div class="cluster-terms">' + chips + '</div>' +
         (examples ? '<div class="cluster-example">' + examples + '</div>' : '') +
@@ -1190,13 +1217,13 @@
         }).join('');
         return '<div class="cluster-card" data-custom-id="' + escapeHtml(c.id) + '">'
           + '<div class="cluster-head"><span class="cluster-name">' + escapeHtml(c.name) + '</span>'
-          + '<span class="cluster-meta">手动 · ' + c.terms.length + ' 个词条</span>'
-          + '<button class="btn btn-mini cluster-custom-del" data-custom-id="' + escapeHtml(c.id) + '">删除簇</button></div>'
+          + '<span class="cluster-meta">' + escapeHtml(_t('opt.custom.meta', { n: c.terms.length })) + '</span>'
+          + '<button class="btn btn-mini cluster-custom-del" data-custom-id="' + escapeHtml(c.id) + '">' + escapeHtml(_t('opt.cluster.del')) + '</button></div>'
           + '<div class="cluster-terms">' + chips + '</div>'
-          + '<div class="cluster-example">权重随你的观看/点击上升，被「不喜欢」会下降（现在没数据就是 0.5 基线）</div>'
+          + '<div class="cluster-example">' + escapeHtml(_t('opt.custom.note')) + '</div>'
           + '</div>';
       }).join('')
-      : '<div class="empty">还没有手动簇。上面填个名字和词条就能建一个，它会和学到的簇一起参与打分。</div>';
+      : '<div class="empty">' + escapeHtml(_t('opt.custom.empty')) + '</div>';
   }
 
   function bindCustomClusterUI() {
@@ -1209,13 +1236,13 @@
         const status = interestEl('interest-custom-status');
         const name = (nameEl && nameEl.value || '').trim();
         const terms = (termsEl && termsEl.value || '').split(/[,，、\/|]+/).map(t => t.trim()).filter(Boolean);
-        if (!name) { if (status) status.textContent = '给这个簇起个名字'; return; }
-        if (!terms.length) { if (status) status.textContent = '至少写一个词条，用逗号分隔'; return; }
+        if (!name) { if (status) status.textContent = _t('opt.custom.needName'); return; }
+        if (!terms.length) { if (status) status.textContent = _t('opt.custom.needTerms'); return; }
         const list = customClusters().concat([{ id: 'u' + Date.now().toString(36), name, terms, createdAt: Date.now() }]);
         await saveCustomClusters(list);
         if (nameEl) nameEl.value = '';
         if (termsEl) termsEl.value = '';
-        if (status) status.textContent = '已添加「' + name + '」，下次打分就用它（不需要重训）';
+        if (status) status.textContent = _t('opt.custom.added', { name });
       });
     }
     boxOnce();
@@ -1268,9 +1295,9 @@
         const name = (interestEffectiveTerms(c) || []).slice(0, 3).map(t => InterestMLPage.termText(t)).join(' · ') || sig;
         return '<div class="cluster-card cluster-card--hidden">' +
           '<div class="cluster-head"><span class="cluster-name">' + escapeHtml(name) + '</span>' +
-          '<button class="cluster-restore" data-sig="' + escapeHtml(sig) + '">恢复</button></div></div>';
+          '<button class="cluster-restore" data-sig="' + escapeHtml(sig) + '">' + escapeHtml(_t('common.restore')) + '</button></div></div>';
       }).join('')
-      : '<div class="empty">有 ' + hidden.length + ' 个签名对应的簇在当前模型里不存在了（重训后主题变了）。如果以后又出现，会继续隐藏。</div>';
+      : '<div class="empty">' + escapeHtml(_t('opt.hidden.empty', { n: hidden.length })) + '</div>';
   }
 
   // ===== 推送词条（v1.8.2）=====
@@ -1323,18 +1350,18 @@
       ? '<span class="chip-w">' + w.toFixed(3) + '</span>'
       : '<span class="chip-w">0.500</span>';
     return '<span class="chip dtag chip-edit" data-cluster="' + escapeHtml(sig) + '" data-term="' + escapeHtml(term) + '"' +
-      ' title="点词条改名，点 × 删除；后面的数字是这个词在簇里的权重">' + escapeHtml(term) + wHtml +
-      '<button class="chip-x" data-cluster="' + escapeHtml(sig) + '" data-term="' + escapeHtml(term) + '" title="删除这个词条">×</button></span>';
+      ' title="' + escapeHtml(_t('opt.cluster.termTip')) + '">' + escapeHtml(term) + wHtml +
+      '<button class="chip-x" data-cluster="' + escapeHtml(sig) + '" data-term="' + escapeHtml(term) + '" title="' + escapeHtml(_t('opt.cluster.termDelTip')) + '">×</button></span>';
   }
 
   function addChipHTML(sig) {
-    return '<span class="chip chip-add" data-add-cluster="' + escapeHtml(sig) + '" title="给这一类加一个词条">＋</span>';
+    return '<span class="chip chip-add" data-add-cluster="' + escapeHtml(sig) + '" title="' + escapeHtml(_t('opt.cluster.termAddTip')) + '">＋</span>';
   }
 
   function pushChipHTML(term, from) {
     return '<span class="chip dtag ' + (from === 'custom' ? 'chip-custom' : '') + '" data-extra="' + escapeHtml(term) + '"' +
-      ' title="' + (from === 'custom' ? '你自己加的词条' : '来自兴趣簇「' + escapeHtml(term) + '」所在类') + '">' +
-      escapeHtml(term) + '<button class="chip-x" data-extra="' + escapeHtml(term) + '" title="删除这个词条">×</button></span>';
+      ' title="' + escapeHtml(from === 'custom' ? _t('opt.push.tipCustom') : _t('opt.push.tipCluster', { term })) + '">' +
+      escapeHtml(term) + '<button class="chip-x" data-extra="' + escapeHtml(term) + '" title="' + escapeHtml(_t('opt.cluster.termDelTip')) + '">×</button></span>';
   }
 
   function interestPushStatus(msg) {
@@ -1352,10 +1379,10 @@
     settings.interestExtra = extra;
     try {
       await chrome.runtime.sendMessage({ type: 'saveSettings', settings: { interestEdits: edits, interestExtra: extra } });
-      interestPushStatus(okMsg || '已保存，B站页面会自动按新词条推送');
+      interestPushStatus(okMsg || _t('opt.push.saved'));
       renderInterest();
     } catch (e) {
-      interestPushStatus('保存失败：' + (e && e.message || e));
+      interestPushStatus(_t('opt.push.saveFail', { msg: (e && e.message) || e }));
     }
   }
 
@@ -1385,7 +1412,7 @@
     if (cnt) cnt.textContent = list.length ? String(list.length) : '';
     box.innerHTML = list.length
       ? list.map(t => pushChipHTML(t.term, t.from)).join('')
-      : '<div class="empty">还没有推送词条：要么等语料够 6 条自动训练，要么在下面自己加几个词。</div>';
+      : '<div class="empty">' + escapeHtml(_t('opt.push.empty')) + '</div>';
   }
 
   // 事件委托：芯片只在重渲染时换，绑在容器上一次就够
@@ -1432,26 +1459,26 @@
           const cluster = model && (model.clusters || []).find(c => interestSignature(c) === sig);
           const base = cluster ? interestEffectiveTerms(cluster) : [];
           const next = base.filter(t => t !== term);
-          saveInterestTerms(setClusterTerms(sig, next), interestExtraOf(), '已删除词条「' + term + '」');
+          saveInterestTerms(setClusterTerms(sig, next), interestExtraOf(), _t('opt.cluster.termDeleted', { term }));
           return;
         }
         const add = ev.target.closest && ev.target.closest('[data-add-cluster]');
         if (add) {
           const sig = add.getAttribute('data-add-cluster');
-          const val = (window.prompt('给这一类加一个词条（出现在标题/tag/分区里就算命中）：', '') || '').trim();
+          const val = (window.prompt(_t('opt.cluster.promptAdd'), '') || '').trim();
           if (!val) return;
           const model = (settings && settings.interestModel) || null;
           const cluster = model && (model.clusters || []).find(c => interestSignature(c) === sig);
           const base = cluster ? interestEffectiveTerms(cluster) : [];
-          if (base.includes(val)) { interestPushStatus('这个词条已经有了'); return; }
-          saveInterestTerms(setClusterTerms(sig, base.concat([val])), interestExtraOf(), '已添加词条「' + val + '」');
+          if (base.includes(val)) { interestPushStatus(_t('opt.cluster.termExists')); return; }
+          saveInterestTerms(setClusterTerms(sig, base.concat([val])), interestExtraOf(), _t('opt.cluster.termAdded', { term: val }));
           return;
         }
         const chip = ev.target.closest && ev.target.closest('.chip-edit');
         if (chip && ev.target === chip) {
           const sig = chip.getAttribute('data-cluster');
           const term = chip.getAttribute('data-term');
-          const val = window.prompt('改名成：', term);
+          const val = window.prompt(_t('opt.cluster.promptRename'), term);
           if (val == null) return;
           const nextVal = String(val).trim().slice(0, INTEREST_MAX_TERM);
           if (!nextVal || nextVal === term) return;
@@ -1459,7 +1486,7 @@
           const cluster = model && (model.clusters || []).find(c => interestSignature(c) === sig);
           const base = cluster ? interestEffectiveTerms(cluster) : [];
           const next = base.map(t => (t === term ? nextVal : t)).filter((t, i, arr) => arr.indexOf(t) === i);
-          saveInterestTerms(setClusterTerms(sig, next), interestExtraOf(), '已改名「' + term + '」→「' + nextVal + '」');
+          saveInterestTerms(setClusterTerms(sig, next), interestExtraOf(), _t('opt.cluster.termRenamed', { old: term, next: nextVal }));
         }
       });
     }
@@ -1483,7 +1510,7 @@
             touched = true;
           }
         }
-        saveInterestTerms(edits, extra, '已删除推送词条「' + term + '」' + (touched ? '（该簇不再推送它）' : ''));
+        saveInterestTerms(edits, extra, _t(touched ? 'opt.push.deletedTouched' : 'opt.push.deleted', { term }));
       });
     }
 
@@ -1493,11 +1520,11 @@
       addBtn.__termBound = true;
       addBtn.addEventListener('click', () => {
         const raw = (addInput && addInput.value || '').trim().slice(0, INTEREST_MAX_TERM);
-        if (!raw) { interestPushStatus('先输入一个词条'); return; }
+        if (!raw) { interestPushStatus(_t('opt.push.needTerm')); return; }
         const extra = interestExtraOf();
-        if (extra.includes(raw)) { interestPushStatus('这个词条已经在列表里了'); return; }
+        if (extra.includes(raw)) { interestPushStatus(_t('opt.push.exists')); return; }
         if (addInput) addInput.value = '';
-        saveInterestTerms(interestEditsOf(), extra.concat([raw]), '已添加「' + raw + '」');
+        saveInterestTerms(interestEditsOf(), extra.concat([raw]), _t('opt.push.added', { term: raw }));
       });
     }
     if (addInput && !addInput.__termBound) {
@@ -1533,9 +1560,9 @@
   // 设置页只做「训练 + 写回模型」，打分和打标签仍然在B站页面里发生
   async function retrainInterest() {
     const btn = interestEl('interest-rebuild');
-    if (!InterestMLPage) { interestStatus('⚠ ML 模块未加载'); return; }
+    if (!InterestMLPage) { interestStatus(_t('opt.interest.retrainNoMl')); return; }
     if (btn) btn.disabled = true;
-    interestStatus('训练中…');
+    interestStatus(_t('opt.interest.retraining'));
     try {
       const s = await latestSettings();
       const r = InterestMLPage.buildProfile(s.watchLog, {
@@ -1545,18 +1572,21 @@
       });
       if (!r.ok) {
         interestStatus(r.error === 'need>=6'
-          ? '⚠ 语料不足（' + r.samples + '/6 条），再逛逛首页'
-          : '⚠ 训练失败：' + (r.error || '未知原因'));
+          ? _t('opt.interest.retrainNeed', { n: r.samples })
+          : _t('opt.interest.retrainFail', { msg: r.error || _t('common.unknownReason') }));
         renderInterest();
         return;
       }
       settings.interestModel = r.profile;
       await chrome.runtime.sendMessage({ type: 'saveSettings', settings: { interestModel: r.profile } });
       renderInterest();
-      interestStatus('✅ ' + r.profile.k + ' 个簇 · 语料 ' + r.samples + ' 条' +
-        (r.profile.ranker ? ' · 排序头 ' + r.profile.rankerSamples + ' 样本' : ' · 排序头未训练'));
+      interestStatus(_t('opt.interest.retrainOk', {
+        k: r.profile.k,
+        n: r.samples,
+        ranker: r.profile.ranker ? _t('opt.interest.rankerTrained', { n: r.profile.rankerSamples }) : _t('opt.interest.rankerUntrained')
+      }));
     } catch (e) {
-      interestStatus('⚠ 训练失败：' + (e && e.message || e));
+      interestStatus(_t('opt.interest.retrainFail', { msg: (e && e.message) || e }));
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -1629,8 +1659,8 @@
     if (note) {
       const model = settings.interestModel;
       note.textContent = model && model.clusters && model.clusters.length
-        ? '当前画像有 ' + model.clusters.length + ' 个簇，探索会按 UCB 轮换。'
-        : '没有训练出兴趣簇时探索不会生效（先去「兴趣聚类」训练一次）。';
+        ? _t('opt.insight.exploreNoteReady', { n: model.clusters.length })
+        : _t('opt.insight.exploreNoteEmpty');
     }
     renderAppeals();
   }
@@ -1643,7 +1673,7 @@
     if (!list.length) {
       const empty = document.createElement('div');
       empty.className = 'cluster-meta';
-      empty.textContent = '还没有。被折叠的评论点「不是广告」后会出现在这里。';
+      empty.textContent = _t('opt.insight.appealsEmpty');
       box.appendChild(empty);
       return;
     }
@@ -1678,10 +1708,10 @@
     settings.insight = next;
     try {
       await chrome.runtime.sendMessage({ type: 'saveSettings', settings: { insight: next } });
-      showSaveStatus('✅ 已保存');
+      showSaveStatus(_t('common.saved'));
       renderInsight();
     } catch (e) {
-      showSaveStatus('⚠ 保存失败');
+      showSaveStatus(_t('common.saveFailed'));
     }
   }
 
@@ -1705,10 +1735,10 @@
       settings.spamAppeals = [];
       renderAppeals();
       const st = document.getElementById('insight-appeals-status');
-      if (st) st.textContent = '已清空';
+      if (st) st.textContent = _t('common.cleared');
     } catch (e) {
       const st = document.getElementById('insight-appeals-status');
-      if (st) st.textContent = '清空失败';
+      if (st) st.textContent = _t('common.clearFailed');
     }
   });
 
@@ -1725,9 +1755,9 @@
     settings.homeOptimize = next.homeOptimize;
     try {
       await chrome.runtime.sendMessage({ type: 'saveSettings', settings: next });
-      showSaveStatus('✅ 已保存');
+      showSaveStatus(_t('common.saved'));
     } catch (e) {
-      showSaveStatus('⚠ 保存失败');
+      showSaveStatus(_t('common.saveFailed'));
     }
   }
 
@@ -1769,9 +1799,9 @@
       settings.watchLog = [];
       settings.interestModel = null;
       renderInterest();
-      interestStatus('已清空语料与模型');
+      interestStatus(_t('opt.interest.clearOk'));
     } catch (e) {
-      interestStatus('⚠ 清空失败');
+      interestStatus(_t('opt.interest.clearFail'));
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -1788,7 +1818,7 @@
 
   async function saveAll() {
     await chrome.runtime.sendMessage({ type: 'saveSettings', settings: settingsPayload() });
-    showSaveStatus('✅ 已保存');
+    showSaveStatus(_t('common.saved'));
   }
 
   function saveAndRender() {
@@ -1805,8 +1835,8 @@
       renderDislikeTags();
       renderDeletedWords();
       renderRecentActions();
-      showSaveStatus('✅ 已保存');
-    }).catch(() => { showSaveStatus('⚠ 保存失败'); });
+      showSaveStatus(_t('common.saved'));
+    }).catch(() => { showSaveStatus(_t('common.saveFailed')); });
   }
 
   // 直接从存储里数一遍不感兴趣词条，用来验证"清空"是否真的写进去了
@@ -1887,9 +1917,9 @@
     try {
       await chrome.runtime.sendMessage({ type: 'clearInvalidCache' });
       loadInvalidStats();
-      showSaveStatus('已清空失效视频缓存');
+      showSaveStatus(_t('opt.invalid.cleared'));
     } catch (e) {
-      showSaveStatus('清空失败：' + e.message);
+      showSaveStatus(_t('common.clearFailedMsg', { msg: e.message }));
     }
   });
 

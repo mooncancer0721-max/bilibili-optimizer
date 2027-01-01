@@ -13,6 +13,7 @@ const assert = require('assert');
 const pluginDir = process.argv[2]
   ? path.resolve(process.argv[2])
   : path.resolve(__dirname, '..');
+const i18nCode = fs.readFileSync(path.join(pluginDir, 'i18n.js'), 'utf8');
 const code = fs.readFileSync(path.join(pluginDir, 'content.js'), 'utf8');
 const optionsCode = fs.readFileSync(path.join(pluginDir, 'options.js'), 'utf8');
 
@@ -226,6 +227,8 @@ function makeEnv(opts) {
     windowObj.BiliInterestML = require(path.join(pluginDir, 'ml', 'interest-ml.js'));
   }
   vm.createContext(sandbox);
+  vm.runInContext(i18nCode, sandbox, { filename: 'i18n.js' });
+  windowObj.XI18N = sandbox.XI18N;
   return { sandbox, settings, msgSent, storeLocal, onChangedListeners, cards, pathname, docListeners };
 }
 
@@ -256,6 +259,7 @@ function makeOptionsEnv(settings) {
     window: windowObj,
     document: doc,
     location: windowObj.location,
+    navigator: { language: 'zh-CN', userAgent: 'node' },
     alert() {},
     confirm() { return true; },
     chrome: {
@@ -274,6 +278,8 @@ function makeOptionsEnv(settings) {
   };
   sandbox.window.document = doc;
   vm.createContext(sandbox);
+  vm.runInContext(i18nCode, sandbox, { filename: 'i18n.js' });
+  windowObj.XI18N = sandbox.XI18N;
   return { sandbox, settings };
 }
 
@@ -3276,8 +3282,9 @@ function baseSettings(over) {  const s = {
     const html = fs.readFileSync(path.join(pluginDir, 'options.html'), 'utf8');
     assert.ok(/id="interest-next"/.test(html), '设置页要有「再记几条会重训」的说明');
     const js = fs.readFileSync(path.join(pluginDir, 'options.js'), 'utf8');
+    const i18nJs = fs.readFileSync(path.join(pluginDir, 'i18n.js'), 'utf8');
     assert.ok(/INTEREST_REBUILD_STEP = 3;/.test(js), '设置页的重训步长要与 content.js 一致');
-    assert.ok(/最多可分出/.test(js), '说明里要写出当前语料最多能分出几个簇');
+    assert.ok(/最多可分出/.test(js + i18nJs), '说明里要写出当前语料最多能分出几个簇');
   });
 
   await acheck('v2.1.4：兴趣词是人话（营销词/碎片不许进簇名）', () => {

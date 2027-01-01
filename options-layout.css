@@ -189,9 +189,43 @@ body { margin: 0; overflow: hidden; }
   color: var(--g-ink-2);
 }
 
-/* Google #E9EEF6 胶囊搜索栏 */
-.search {
+/* Google #E9EEF6 胶囊搜索栏 + 语言选择器 */
+.header-tools {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.lang-wrap {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.lang-select {
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: var(--g-surface-container);
+  color: var(--g-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  transition: background 0.16s var(--g-ease), box-shadow 0.16s var(--g-ease);
+}
+
+.lang-select:hover { background: #ffffff; }
+.lang-select:focus-visible {
+  background: #ffffff;
+  box-shadow: 0 0 0 2px var(--g-blue), var(--g-elev-2);
+}
+
+.search {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -332,6 +366,7 @@ body { margin: 0; overflow: hidden; }
   .main > header, .panels { padding-left: 16px; padding-right: 16px; }
   .main > footer { padding: 11px 16px; }
   .search { width: 160px; }
+  .lang-select { padding: 0 10px; font-size: 12px; }
 }
 
 .card.search-hidden { display: none !important; }

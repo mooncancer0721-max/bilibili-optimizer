@@ -25,17 +25,45 @@
       return chrome.runtime.sendMessage(msg);
     } catch (e) { return Promise.reject(e); }
   }
+  const I18N = globalThis.XI18N;
+  const _t = (key, params) => (I18N && I18N.t ? I18N.t(key, params) : key);
+
   let settings = null;
   let blacklist = { mids: new Set(), names: new Set() };
+  let lastSubStatusInfo = null;
+  let i18nRefreshBound = false;
   // SPA导航清理引用
   let tagLearnInterval = null;
   let commentObserver = null;
   let danmakuObserver = null;
   let danmakuPollTimer = null;
 
+  function refreshLocaleUI() {
+    if (floatPanel && I18N && I18N.applyDom) I18N.applyDom(floatPanel);
+    if (floatPanel) updatePanelStats();
+    if (floatPanel && lastSubStatusInfo) updatePanelSubStatus(lastSubStatusInfo);
+    if (videoTagEl && I18N && I18N.applyDom) I18N.applyDom(videoTagEl);
+    if (contextLostNotified) {
+      markPanelStale();
+      const banner = document.getElementById('biliopt-reload-banner');
+      if (banner) banner.textContent = _t('banner.reload');
+    }
+    try {
+      const SD = window.BiliOptSubtitleDual;
+      if (SD && typeof SD.refreshLocale === 'function') SD.refreshLocale();
+    } catch (e) {}
+  }
+
   // ============ 初始化 ============
   async function init() {
     try {
+      if (I18N && I18N.init) {
+        try { await I18N.init(); } catch (e) {}
+      }
+      if (!i18nRefreshBound && I18N && I18N.onChange) {
+        i18nRefreshBound = true;
+        I18N.onChange(refreshLocaleUI);
+      }
       if (!chrome || !chrome.runtime || !chrome.runtime.sendMessage) {
         reportContextLost();
         return;
@@ -149,6 +177,12 @@
     const panel = document.createElement('div');
     panel.className = 'biliopt-panel';
     panel.innerHTML = buildPanelHTML();
+    const langHost = panel.querySelector('#biliopt-lang-slot');
+    if (langHost && I18N && typeof I18N.buildLangPills === 'function') {
+      const pills = I18N.buildLangPills('biliopt-lang-pills');
+      if (pills) langHost.appendChild(pills);
+    }
+    if (I18N && I18N.applyDom) I18N.applyDom(panel);
     document.body.appendChild(panel);
     floatPanel = panel;
 
@@ -223,16 +257,16 @@
     // 同步黑名单
     panel.querySelector('#biliopt-sync').addEventListener('click', async () => {
       const btn = panel.querySelector('#biliopt-sync');
-      btn.textContent = '同步中…';
+      btn.textContent = _t('panel.btn.syncing');
       btn.disabled = true;
       try {
         await syncBiliBlacklist();
-        btn.textContent = '✅ 同步完成';
+        btn.textContent = _t('panel.btn.syncDone');
         updatePanelStats();
-        setTimeout(() => { btn.textContent = '🔄 同步黑名单'; btn.disabled = false; }, 2000);
+        setTimeout(() => { btn.textContent = _t('panel.btn.sync'); btn.disabled = false; }, 2000);
       } catch (e) {
-        btn.textContent = '⚠ 同步失败';
-        setTimeout(() => { btn.textContent = '🔄 同步黑名单'; btn.disabled = false; }, 2000);
+        btn.textContent = _t('panel.btn.syncFail');
+        setTimeout(() => { btn.textContent = _t('panel.btn.sync'); btn.disabled = false; }, 2000);
       }
     });
 
@@ -345,73 +379,76 @@
     const iconUrl = panelIconURL();
     return `
       <div class="biliopt-panel-header">
-        <span class="biliopt-panel-title">${iconUrl ? `<img class="biliopt-panel-icon" src="${iconUrl}" alt="">` : ''}<span>B站优化助手</span><em class="biliopt-panel-ver">v${panelVersion()}</em></span>
-        <button class="biliopt-panel-toggle" title="折叠/展开">—</button>
+        <span class="biliopt-panel-title">${iconUrl ? `<img class="biliopt-panel-icon" src="${iconUrl}" alt="">` : ''}<span data-i18n="common.extName">B站优化助手</span><em class="biliopt-panel-ver">v${panelVersion()}</em></span>
+        <button class="biliopt-panel-toggle" data-i18n-title="panel.toggleTitle" title="折叠/展开">—</button>
       </div>
       <div class="biliopt-panel-body">
         <div class="biliopt-row">
-          <span>总开关</span>
+          <span data-i18n="panel.sw.enabled">总开关</span>
           <label class="biliopt-switch">
             <input type="checkbox" id="sw-enabled" ${s.enabled ? 'checked' : ''}>
             <span class="biliopt-slider"></span>
           </label>
         </div>
         <div class="biliopt-row">
-          <span>翻译标题</span>
+          <span data-i18n="panel.sw.trTitle">翻译标题</span>
           <label class="biliopt-switch">
             <input type="checkbox" id="sw-tr-title" ${tr.title ? 'checked' : ''}>
             <span class="biliopt-slider"></span>
           </label>
         </div>
         <div class="biliopt-row">
-          <span>翻译评论</span>
+          <span data-i18n="panel.sw.trComment">翻译评论</span>
           <label class="biliopt-switch">
             <input type="checkbox" id="sw-tr-comment" ${tr.comment ? 'checked' : ''}>
             <span class="biliopt-slider"></span>
           </label>
         </div>
         <div class="biliopt-row">
-          <span>翻译弹幕</span>
+          <span data-i18n="panel.sw.trDanmaku">翻译弹幕</span>
           <label class="biliopt-switch">
             <input type="checkbox" id="sw-tr-danmaku" ${tr.danmaku ? 'checked' : ''}>
             <span class="biliopt-slider"></span>
           </label>
         </div>
         <div class="biliopt-row">
-          <span>动漫优先</span>
+          <span data-i18n="panel.sw.anime">动漫优先</span>
           <label class="biliopt-switch">
             <input type="checkbox" id="sw-anime" ${ho.animePriority ? 'checked' : ''}>
             <span class="biliopt-slider"></span>
           </label>
         </div>
         <div class="biliopt-row">
-          <span>隐藏黑名单</span>
+          <span data-i18n="panel.sw.hideBlack">隐藏黑名单</span>
           <label class="biliopt-switch">
             <input type="checkbox" id="sw-hide-black" ${ho.hideBlack ? 'checked' : ''}>
             <span class="biliopt-slider"></span>
           </label>
         </div>
-        <div class="biliopt-row" title="关闭时只过滤首页推荐流，视频页右侧的相关推荐保持原样">
-          <span>相关推荐也过滤</span>
+        <div class="biliopt-row" data-i18n-title="panel.sw.relatedTip" title="关闭时只过滤首页推荐流，视频页右侧的相关推荐保持原样">
+          <span data-i18n="panel.sw.related">相关推荐也过滤</span>
           <label class="biliopt-switch">
             <input type="checkbox" id="sw-related" ${ho.relatedFilter ? 'checked' : ''}>
             <span class="biliopt-slider"></span>
           </label>
         </div>
+        <div class="biliopt-lang-row" id="biliopt-lang-slot">
+          <span data-i18n="lang.label">界面语言</span>
+        </div>
         <div class="biliopt-sub-panel-box">
           <div class="biliopt-sub-panel-actions">
-            <button type="button" id="biliopt-sub-read" title="读取 B 站 CC 字幕或音轨，非中文自动双语显示">📖 人工读视频</button>
-            <button type="button" id="biliopt-sub-import" title="导入本地 .srt / .vtt / .ass / .bcc 字幕">📂 导入字幕</button>
+            <button type="button" id="biliopt-sub-read" data-i18n="panel.sub.read" data-i18n-title="panel.sub.readTip" title="读取 B 站 CC 字幕或音轨，非中文自动双语显示">📖 人工读视频</button>
+            <button type="button" id="biliopt-sub-import" data-i18n="panel.sub.import" data-i18n-title="panel.sub.importTip" title="导入本地 .srt / .vtt / .ass / .bcc 字幕">📂 导入字幕</button>
             <input type="file" id="biliopt-sub-file" accept=".srt,.vtt,.ass,.ssa,.bcc,.json,.lrc" style="display:none">
           </div>
-          <div class="biliopt-sub-panel-status" id="biliopt-sub-status">字幕：待命</div>
+          <div class="biliopt-sub-panel-status" id="biliopt-sub-status" data-i18n="panel.sub.statusIdle">字幕：待命</div>
         </div>
         <div class="biliopt-stats">
-          <span>🛡 ${blackCount} 人</span>
-          <span>🧠 ${tagCount} 标签</span>
+          <span>${_t('panel.stats.black', { n: blackCount })}</span>
+          <span>${_t('panel.stats.tags', { n: tagCount })}</span>
         </div>
-        <button class="biliopt-sync-btn" id="biliopt-sync">🔄 同步黑名单</button>
-        <button class="biliopt-open-options">⚙ 打开完整设置</button>
+        <button class="biliopt-sync-btn" id="biliopt-sync" data-i18n="panel.btn.sync">🔄 同步黑名单</button>
+        <button class="biliopt-open-options" data-i18n="panel.btn.options">⚙ 打开完整设置</button>
       </div>
     `;
   }
@@ -483,10 +520,10 @@
     const scanned = feedMarkStats.scanned;
     const marked = feedMarkStats.marked;
     const hint = (scanned > 0 && marked === 0)
-      ? '<span class="biliopt-stats-hint" title="卡片都识别到了，只是没命中你的标签/番剧关键词/兴趣簇">点开几个视频后会开始学习</span>'
+      ? `<span class="biliopt-stats-hint" title="${escapeHtml(_t('panel.stats.learnHintTip'))}">${escapeHtml(_t('panel.stats.learnHint'))}</span>`
       : '';
-    return `<span>🛡 ${blackCount} 人</span><span>🧠 ${tagCount} 标签</span>` +
-      (scanned > 0 ? `<span>📄 ${scanned} 张</span><span>✅ ${marked} 命中</span>` : '') + hint;
+    return `<span>${escapeHtml(_t('panel.stats.black', { n: blackCount }))}</span><span>${escapeHtml(_t('panel.stats.tags', { n: tagCount }))}</span>` +
+      (scanned > 0 ? `<span>${escapeHtml(_t('panel.stats.scanned', { n: scanned }))}</span><span>${escapeHtml(_t('panel.stats.marked', { n: marked }))}</span>` : '') + hint;
   }
 
   function updatePanelStats() {
@@ -713,7 +750,7 @@
     box.setAttribute('data-biliopt-ignore', '1');
     const head = document.createElement('div');
     head.className = 'biliopt-popup-videos-head';
-    head.textContent = '他的视频';
+    head.textContent = _t('popupCard.head');
     box.appendChild(head);
     list.slice(0, 4).forEach(v => box.appendChild(popupVideoRow(v)));
     const stale = root.querySelector('.biliopt-popup-note');
@@ -752,21 +789,21 @@
     if (popupBusy.has(root)) return;
     popupBusy.add(root);
     const log = (m) => console.log('[B站优化助手][popup] ' + m);
-    popupNote(root, '小窗补列表：查找中… mid=' + mid);
+    popupNote(root, _t('popupCard.searching', { mid }));
     let j = null;
     try {
       const key = await wbiKey();
-      if (!key) { popupBusy.delete(root); popupNote(root, '小窗补列表：取不到 WBI 密钥（可能未登录），放弃'); log('no-wbi-key'); return; }
+      if (!key) { popupBusy.delete(root); popupNote(root, _t('popupCard.noWbi')); log('no-wbi-key'); return; }
       j = await wbiSigned('/x/space/wbi/arc/search', { mid: mid, ps: 4, pn: 1, order: 'pubdate', platform: 'web' });
       log('resp ' + JSON.stringify({ code: j && j.code, msg: j && j.message, n: ((j && j.data && j.data.list && j.data.list.vlist) || []).length }));
     } catch (e) {
-      popupBusy.delete(root); popupNote(root, '小窗补列表：请求异常 ' + String((e && e.message) || e).slice(0, 40)); return;
+      popupBusy.delete(root); popupNote(root, _t('popupCard.reqError', { msg: String((e && e.message) || e).slice(0, 40) })); return;
     }
     if (!j || (typeof j.code === 'number' && j.code !== 0)) {
-      popupBusy.delete(root); popupNote(root, '小窗补列表：接口返回 ' + (j ? (j.code + ' ' + (j.message || '')) : '空响应')); return;
+      popupBusy.delete(root); popupNote(root, _t('popupCard.apiError', { detail: j ? (j.code + ' ' + (j.message || '')) : _t('popupCard.emptyResp') })); return;
     }
     const list = (j.data && j.data.list && j.data.list.vlist) || [];
-    if (!list.length) { popupBusy.delete(root); popupNote(root, '小窗补列表：接口 0 条（该 UP 可能没有公开投稿）'); return; }
+    if (!list.length) { popupBusy.delete(root); popupNote(root, _t('popupCard.emptyList')); return; }
     if (root.querySelector('a[href*="/video/"]')) { const n = root.querySelector('.biliopt-popup-note'); if (n) n.remove(); return; }
     popupCache.set(mid, { at: Date.now(), list: list.slice(0, 4) });
     popupBusy.delete(root);
@@ -967,15 +1004,15 @@
     const chip = document.createElement('span');
     chip.className = 'biliopt-uid';
     chip.setAttribute('data-biliopt-uid', uid);
-    chip.title = 'UID ' + uid + '（点击复制）';
-    chip.textContent = 'UID ' + uid;
+    chip.title = _t('uid.tip', { uid });
+    chip.textContent = _t('uid.label', { uid });
     chip.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       try {
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(uid);
-        chip.textContent = '已复制 ' + uid;
-        setTimeout(() => { chip.textContent = 'UID ' + uid; }, 1200);
+        chip.textContent = _t('uid.copied', { uid });
+        setTimeout(() => { chip.textContent = _t('uid.label', { uid }); }, 1200);
       } catch (err) { /* 复制失败就保持原样 */ }
     });
     return chip;
@@ -1269,8 +1306,9 @@
     const chip = document.createElement('span');
     chip.className = 'biliopt-ip';
     chip.setAttribute('data-biliopt-ip', hit.label);
-    chip.title = 'IP属地：' + hit.label + (hit.kind === 'province' ? '（国内省级）' : '（境外国家/地区）') + ' · 来源 ' + (hit.from || '页面');
-    chip.textContent = 'IP ' + hit.label;
+    const kind = hit.kind === 'province' ? _t('ip.kind.province') : _t('ip.kind.country');
+    chip.title = _t('ip.tip', { label: hit.label, kind, from: hit.from || _t('ip.from.page') });
+    chip.textContent = _t('ip.label', { label: hit.label });
     return chip;
   }
 
@@ -1373,9 +1411,9 @@
 
   async function pushDislikeToServer(info) {
     const csrf = biliCsrfToken();
-    if (!csrf) return { ok: false, code: -1, msg: '未登录（cookie 里没有 bili_jct）' };
+    if (!csrf) return { ok: false, code: -1, msg: _t('dislike.notLoggedIn') };
     const aid = await aidOf(info || {});
-    if (!aid) return { ok: false, code: -1, msg: '拿不到 aid，无法上报' };
+    if (!aid) return { ok: false, code: -1, msg: _t('dislike.noAid') };
     // 不用 URLSearchParams：部分注入环境（含扩展测试沙箱）没有这个构造器
     const fields = {
       app_id: '100',
@@ -1402,7 +1440,7 @@
       const code = Number(j.code);
       return { ok: code === 0, code, msg: j.message || j.msg || ('HTTP ' + r.status) };
     } catch (e) {
-      return { ok: false, code: -1, msg: (e && e.message) || '网络错误' };
+      return { ok: false, code: -1, msg: (e && e.message) || _t('dislike.netErr') };
     }
   }
 
@@ -1415,8 +1453,8 @@
     const svgEl = (tag) => (document.createElementNS ? document.createElementNS(NS, tag) : document.createElement(tag));
     const wrap = el('div', 'toolbar-left-item-wrap');
     const item = el('div', 'video-toolbar-left-item biliopt-dislike');
-    item.setAttribute('title', '不喜欢：记下这条视频的标题与主题词，之后的推荐里少见到同类（本地生效）');
-    item.setAttribute('aria-label', '不喜欢');
+    item.setAttribute('title', _t('dislike.btnTip'));
+    item.setAttribute('aria-label', _t('dislike.btnLabel'));
     const svg = svgEl('svg');
     svg.setAttribute('width', '36');
     svg.setAttribute('height', '36');
@@ -1436,7 +1474,7 @@
       e.preventDefault();
       e.stopPropagation();
       const info = dislikeTargetInfo();
-      if (!info.title) { if (typeof showToast === 'function') showToast('没取到视频标题，先不记录'); return; }
+      if (!info.title) { if (typeof showToast === 'function') showToast(_t('dislike.noTitle')); return; }
       const learned = learnDislike(info) || [];
       item.classList.add('biliopt-dislike--done');
       setTimeout(() => item.classList.remove('biliopt-dislike--done'), 1600);
@@ -1446,13 +1484,13 @@
       if (settings.dislikeSyncServer === true) {
         pushDislikeToServer(info).then((r) => {
           if (r && r.ok) {
-            item.setAttribute('title', '已同步到 B 站账号：手机端也会减少同类推荐');
-            if (typeof showToast === 'function') showToast('已同步到 B 站账号');
+            item.setAttribute('title', _t('dislike.syncOkTip'));
+            if (typeof showToast === 'function') showToast(_t('dislike.syncOk'));
             console.log('[B站优化助手] 不喜欢已同步到账号');
           } else {
-            const why = ((r && r.code) || '') + ' ' + ((r && r.msg) || '未知原因');
-            item.setAttribute('title', '本机已记录；账号同步失败：' + why);
-            if (typeof showToast === 'function') showToast('账号同步失败：' + why + '（详情见控制台）');
+            const why = ((r && r.code) || '') + ' ' + ((r && r.msg) || _t('common.unknownReason'));
+            item.setAttribute('title', _t('dislike.syncFailTip', { why }));
+            if (typeof showToast === 'function') showToast(_t('dislike.syncFail', { why }));
             console.log('[B站优化助手] 账号同步失败:', r);
           }
         }).catch((e) => console.log('[B站优化助手] 账号同步异常:', e && e.message));
@@ -1750,7 +1788,7 @@
         el: describeEl(hit.el)
       });
       console.log('[B站优化助手] 捕获了不感兴趣点击，但没认出卡片标题，已跳过:', describeEl(hit.el));
-      showToast('没认出这条视频的标题，暂不记录');
+      showToast(_t('dislike.noCardTitle'));
       return;
     }
     // 同一条视频短时间内只学一次：
@@ -1924,7 +1962,7 @@
     try {
       const verEl = document.querySelector('.biliopt-panel-ver');
       if (!verEl) return;
-      verEl.textContent = 'v' + loadedVersion + '（需刷新）';
+      verEl.textContent = _t('panel.staleVer', { ver: loadedVersion });
       verEl.style.color = '#ff5252';
     } catch (e) {}
   }
@@ -1935,7 +1973,7 @@
       if (document.getElementById('biliopt-reload-banner')) return;
       const bar = document.createElement('div');
       bar.id = 'biliopt-reload-banner';
-      bar.textContent = 'B站优化助手刚被重新加载，本页需要刷新才能继续生效 —— 点这里刷新';
+      bar.textContent = _t('banner.reload');
       bar.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);' +
         'z-index:2147483647;background:#ff5252;color:#fff;font-size:14px;line-height:1.4;' +
         'padding:10px 16px;border-radius:8px;cursor:pointer;user-select:none;' +
@@ -2235,7 +2273,7 @@
     const title = (info.title || '').trim();
     // 标题为空或是UI文本时不记录
     if (!title || UI_TEXT_BLOCKLIST.some(ui => title === ui || title.startsWith(ui))) {
-      showToast('这条视频没取到有效标题，暂不记录');
+      showToast(_t('dislike.invalidTitle'));
       return [];
     }
 
@@ -2256,12 +2294,12 @@
     const suppressActive = learnedTopics.some(k =>
       !isLikedTopic(k) && (settings.dislikeTopics[k] || 0) >= MIN_SUPPRESS_WEIGHT);
     const suggestNote = suggestedTopics.length
-      ? '；「' + suggestedTopics.slice(0, 2).join('、') + '」同时是你的兴趣词，已放进建议屏蔽（再点几次同类，次数超过兴趣后会自动屏蔽）'
+      ? _t('dislike.toast.overlap', { topics: suggestedTopics.slice(0, 2).join(_t('opt.recent.sep')) })
       : '';
     const learnedToast = (learnedTopics.length
       ? (suppressActive
-          ? '已减少同类推荐：' + learnedTopics.slice(0, 3).join('、')
-          : '已记录不感兴趣（同一个词再出现一次就会开始隐藏同类）')
+          ? _t('dislike.toast.reduced', { topics: learnedTopics.slice(0, 3).join(_t('opt.recent.sep')) })
+          : _t('dislike.toast.recordedOnce'))
       : '') + suggestNote;
     if (learnedTopics.length) {
       console.log('[B站优化助手] 不感兴趣学习到主题:', learnedTopics.join('、'));
@@ -2315,7 +2353,7 @@
     // 3. 积累不足3条时不做共同词分析，只给反馈
     if (settings.dislikedTitles.length < 3) {
       persist();
-      showToast(learnedToast || '已记录不感兴趣（' + settings.dislikedTitles.length + '/3）');
+      showToast(learnedToast || _t('dislike.toast.countProgress', { n: settings.dislikedTitles.length }));
       return [];
     }
 
@@ -2323,7 +2361,7 @@
     const commonKeywords = findCommonKeywords(settings.dislikedTitles);
     if (commonKeywords.length === 0) {
       persist();
-      showToast(learnedToast || '已记录不感兴趣（' + settings.dislikedTitles.length + ' 条）');
+      showToast(learnedToast || _t('dislike.toast.countTotal', { n: settings.dislikedTitles.length }));
       return [];
     }
 
@@ -2336,12 +2374,12 @@
       settings.suggestedKeywords = [...new Set([...settings.suggestedKeywords, ...newKeywords])];
       persist({ suggestedKeywords: settings.suggestedKeywords });
       console.log('[B站优化助手] 重叠关键词分析(仅建议):', newKeywords, '| 被拉黑标题数:', settings.dislikedTitles.length);
-      showToast('已减少同类推荐；建议屏蔽词：' + newKeywords.join('、') + '（设置页可采纳）');
+      showToast(_t('dislike.toast.suggest', { kws: newKeywords.join(_t('opt.recent.sep')) }));
       return newKeywords;
     }
 
     persist();
-    showToast(learnedToast || '已记录不感兴趣（' + settings.dislikedTitles.length + ' 条）');
+    showToast(learnedToast || _t('dislike.toast.countTotal', { n: settings.dislikedTitles.length }));
     return [];
   }
 
@@ -2632,7 +2670,7 @@
       lastDislike.title = '';
       lastDislike.at = 0;
       persistDislikeState();
-      showToast('已撤销这次不感兴趣记录');
+      showToast(_t('dislike.toast.undone'));
       pushDislikeDebug({ ok: true, reason: 'undo', kind: 'undo', title: String(a.title || '').slice(0, 60) });
       return true;
     }
@@ -3551,15 +3589,15 @@
     // 聚类余弦只是个参考，混在一起看反而糊涂
     badge.textContent = pushHits.length
       ? '🎯 ' + pushHits[0] + (pushHits.length > 1 ? ' +' + (pushHits.length - 1) : '')
-      : '🎯 兴趣 ' + Math.round(res.score * 100) + '%';
+      : _t('badge.interest', { pct: Math.round(res.score * 100) });
     const terms = (cluster && cluster.terms || []).slice(0, 3).join(' · ');
     const hits = (res.terms || []).slice(0, 3).map(t => t[0]).join(' · ');
-    badge.title = (pushHits.length ? '推送词条：' + pushHits.join(' · ') + '\n' : '') +
-      '兴趣簇：' + (terms || '未命名') +
-      (hits ? '\n命中词：' + hits : '') +
-      '\n相似度 ' + res.cosine + '，覆盖率 ' + res.coverage +
-      (res.ranker !== 0.5 ? '，排序头 ' + res.ranker : '') +
-      (pushHits.length ? '\n（词条可在设置页「兴趣聚类」里删改）' : '');
+    badge.title = (pushHits.length ? _t('badge.interestTip.push', { terms: pushHits.join(' · ') }) + '\n' : '') +
+      _t('badge.interestTip.cluster', { terms: terms || _t('badge.interestTip.unnamed') }) +
+      (hits ? '\n' + _t('badge.interestTip.hits', { terms: hits }) : '') +
+      '\n' + _t('badge.interestTip.meta', { cosine: res.cosine, coverage: res.coverage }) +
+      (res.ranker !== 0.5 ? _t('badge.interestTip.ranker', { ranker: res.ranker }) : '') +
+      (pushHits.length ? '\n' + _t('badge.interestTip.editHint') : '');
     card.style.position = card.style.position || 'relative';
     card.appendChild(badge);
   }
@@ -3720,8 +3758,8 @@
     if (card.querySelector('.biliopt-badge')) return;
     const badge = document.createElement('span');
     badge.className = 'biliopt-badge';
-    badge.textContent = isAnime ? '⚡ 番剧优先' : '❤ 为你推荐';
-    if (isFav && favWeight) badge.title = '喜欢的标签权重 ' + favWeight;
+    badge.textContent = isAnime ? _t('badge.anime') : _t('badge.fav');
+    if (isFav && favWeight) badge.title = _t('badge.favTip', { w: favWeight });
     card.style.position = card.style.position || 'relative';
     card.appendChild(badge);
   }
@@ -3752,18 +3790,19 @@
   let subtitleDualInited = '';
 
   function updatePanelSubStatus(info) {
+    lastSubStatusInfo = info || null;
     try {
       const el = floatPanel && floatPanel.querySelector('#biliopt-sub-status');
       if (!el || !info) return;
       if (info.loading || info.asrRunning || info.translating) {
-        el.textContent = '字幕：' + (info.statusText || '读取识别中…');
+        el.textContent = _t('panel.sub.statusLoading', { text: info.statusText || _t('panel.sub.loadingDefault') });
       } else if (info.error) {
-        el.textContent = '字幕：' + info.error;
+        el.textContent = _t('panel.sub.statusError', { err: info.error });
       } else if (info.count > 0) {
-        const langTag = info.lang === 'non-zh' ? '非中文→双语' : '中文';
-        el.textContent = '字幕：' + langTag + ' · ' + info.count + ' 条';
+        const langTag = info.lang === 'non-zh' ? _t('panel.sub.langNonZh') : _t('panel.sub.langZh');
+        el.textContent = _t('panel.sub.statusReady', { lang: langTag, count: info.count });
       } else {
-        el.textContent = '字幕：' + (info.mode === 'off' ? '已关闭' : '待读取');
+        el.textContent = _t('panel.sub.statusMode', { mode: info.mode === 'off' ? _t('panel.sub.modeOff') : _t('panel.sub.modeWaiting') });
       }
     } catch (e) {}
   }
@@ -4084,12 +4123,12 @@
 
   function invalidReasonText(code, message) {
     switch (Number(code)) {
-      case -404: return '视频已被删除（B站返回「啥都木有」）';
-      case -403: return '没有访问权限（可能被限制，或仅UP主可见）';
-      case 62002: return '稿件当前不可见（审核中、仅作者可见或已设为私密）';
-      case 62004: return '稿件正在审核中，暂时看不到';
-      case 62012: return '稿件仅UP主自己可见';
-      default: return '该视频当前不可用' + (message ? '（' + message + '）' : '');
+      case -404: return _t('invalid.reason.404');
+      case -403: return _t('invalid.reason.403');
+      case 62002: return _t('invalid.reason.62002');
+      case 62004: return _t('invalid.reason.62004');
+      case 62012: return _t('invalid.reason.62012');
+      default: return message ? _t('invalid.reason.defaultWithMsg', { msg: message }) : _t('invalid.reason.default');
     }
   }
 
@@ -4106,10 +4145,10 @@
   function recoverLinks(meta, bvid) {
     const keyword = encodeURIComponent((meta && meta.title) || bvid);
     const links = [
-      { label: '🔍 搜索补档', href: 'https://search.bilibili.com/all?keyword=' + keyword, kind: 'search' },
+      { label: _t('invalid.searchBackup'), href: 'https://search.bilibili.com/all?keyword=' + keyword, kind: 'search' },
       // BiliPlus 的页面用 BV 就能定位（它内部会换算成自己的 id），港澳台/地区限制的片子它还能代播
-      { label: 'BiliPlus 播放/存档', href: 'https://www.biliplus.com/video/' + bvid + '/', kind: 'biliplus' },
-      { label: 'Wayback 快照', href: 'https://web.archive.org/web/https://www.bilibili.com/video/' + bvid, kind: 'wayback' }
+      { label: _t('invalid.biliplus'), href: 'https://www.biliplus.com/video/' + bvid + '/', kind: 'biliplus' },
+      { label: _t('invalid.wayback'), href: 'https://web.archive.org/web/https://www.bilibili.com/video/' + bvid, kind: 'wayback' }
     ];
     return links;
   }
@@ -4217,9 +4256,9 @@
     const card = document.createElement('div');
     card.id = 'biliopt-invalid';
     card.className = 'biliopt-invalid';
-    const srcLabel = source === 'biliplus' ? 'BiliPlus 存档' : (source === 'cache' ? '本地缓存' : '');
+    const srcLabel = source === 'biliplus' ? _t('invalid.src.biliplus') : (source === 'cache' ? _t('invalid.src.cache') : '');
     const cover = meta && meta.pic ? String(meta.pic).replace(/^http:\/\//, 'https://') : '';
-    const title = meta && meta.title ? meta.title : (loading ? '正在查找存档…' : '没找到这条视频的存档');
+    const title = meta && meta.title ? meta.title : (loading ? _t('invalid.loadingTitle') : _t('invalid.notFoundTitle'));
     const metaLine = meta
       ? [meta.owner ? escapeHtml(meta.owner) : '', escapeHtml(formatPubdate(meta.pubdate)),
          meta.tname ? escapeHtml(meta.tname) : ''].filter(Boolean).join(' · ')
@@ -4229,19 +4268,20 @@
     if (backup && backup.ok && backup.bvid && backup.kind === 'original') {
       watch = {
         kind: 'original',
-        label: '▶ 观看原视频',
+        label: _t('invalid.watchOriginal'),
         href: 'https://www.bilibili.com/video/' + backup.bvid + '/',
-        tip: '原视频现在可以正常播放'
+        tip: _t('invalid.watchOriginalTip')
       };
     } else if (backup && backup.ok && backup.bvid && backup.kind === 'backup') {
+      const detail = (backup.title || '') +
+        (backup.author ? ' · ' + backup.author : '') +
+        (backup.duration ? ' · ' + formatDurationText(backup.duration) : '') +
+        (backup.match ? '（' + backup.match + '）' : '');
       watch = {
         kind: 'backup',
-        label: '▶ 观看补档',
+        label: _t('invalid.watchBackup'),
         href: 'https://www.bilibili.com/video/' + backup.bvid + '/',
-        tip: '补档：' + (backup.title || '') +
-          (backup.author ? ' · ' + backup.author : '') +
-          (backup.duration ? ' · ' + formatDurationText(backup.duration) : '') +
-          (backup.match ? '（' + backup.match + '）' : '')
+        tip: _t('invalid.watchBackupTip', { detail })
       };
     }
     const autoSearch = !!(settings && settings.autoFindBackup !== false);
@@ -4249,9 +4289,9 @@
     card.innerHTML = [
       '<div class="biliopt-invalid-head">',
       '<span class="biliopt-invalid-icon">🩹</span>',
-      '<span class="biliopt-invalid-heading">这个视频已失效</span>',
+      '<span class="biliopt-invalid-heading">', escapeHtml(_t('invalid.heading')), '</span>',
       '<span class="biliopt-invalid-bvid">', escapeHtml(bvid), '</span>',
-      '<button class="biliopt-invalid-close" title="关闭">×</button>',
+      '<button class="biliopt-invalid-close" title="', escapeHtml(_t('common.close')), '">×</button>',
       '</div>',
       '<div class="biliopt-invalid-body">',
       cover ? '<img class="biliopt-invalid-cover" src="' + escapeHtml(cover) + '" alt="">' : '',
@@ -4259,22 +4299,22 @@
       '<div class="biliopt-invalid-title">', escapeHtml(title), '</div>',
       metaLine ? '<div class="biliopt-invalid-meta">' + metaLine + '</div>' : '',
       '<div class="biliopt-invalid-reason">', escapeHtml(invalidReasonText(code, message)), '</div>',
-      srcLabel ? '<div class="biliopt-invalid-source">信息来自 ' + escapeHtml(srcLabel) + '</div>' : '',
+      srcLabel ? '<div class="biliopt-invalid-source">' + escapeHtml(_t('invalid.sourceFrom', { src: srcLabel })) + '</div>' : '',
       loading
-        ? '<div class="biliopt-invalid-source">正在从本地缓存和 BiliPlus 查找原始信息' + (autoSearch ? '，并搜索可观看的补档' : '') + '…</div>'
+        ? '<div class="biliopt-invalid-source">' + escapeHtml(autoSearch ? _t('invalid.loadingHintBackup') : _t('invalid.loadingHint')) + '</div>'
         : '',
-      noBackup ? '<div class="biliopt-invalid-source">没找到能确认是同一个视频的补档，可以点下面的「搜索补档」手动找</div>' : '',
+      noBackup ? '<div class="biliopt-invalid-source">' + escapeHtml(_t('invalid.noBackup')) + '</div>' : '',
       '</div>',
       '</div>',
       '<div class="biliopt-invalid-actions">',
       watch ? '<a class="biliopt-invalid-btn primary" href="' + escapeHtml(watch.href) + '" target="_blank" rel="noopener" title="' + escapeHtml(watch.tip) + '">' + escapeHtml(watch.label) + '</a>' : '',
       (!watch || watch.kind !== 'original')
-        ? '<a class="biliopt-invalid-btn" href="' + escapeHtml('https://www.bilibili.com/video/' + bvid + '/') + '" target="_blank" rel="noopener">打开原视频</a>'
+        ? '<a class="biliopt-invalid-btn" href="' + escapeHtml('https://www.bilibili.com/video/' + bvid + '/') + '" target="_blank" rel="noopener">' + escapeHtml(_t('invalid.openOriginal')) + '</a>'
         : '',
       recoverLinks(meta, bvid).map(l =>
         '<a class="biliopt-invalid-btn" href="' + escapeHtml(l.href) + '" target="_blank" rel="noopener">' +
         escapeHtml(l.label) + '</a>').join(''),
-      '<button class="biliopt-invalid-btn" data-act="copy">复制 BV</button>',
+      '<button class="biliopt-invalid-btn" data-act="copy">', escapeHtml(_t('invalid.copyBv')), '</button>',
       '</div>'
     ].join('');
     document.body.appendChild(card);
@@ -4283,7 +4323,7 @@
     if (close) close.addEventListener('click', () => { invalidDismissed.add(bvid); removeInvalidCard(); });
     const copy = card.querySelector('[data-act="copy"]');
     if (copy) copy.addEventListener('click', () => {
-      try { navigator.clipboard.writeText(bvid); copy.textContent = '已复制'; } catch (e) { /* 忽略 */ }
+      try { navigator.clipboard.writeText(bvid); copy.textContent = _t('common.copied'); } catch (e) { /* 忽略 */ }
     });
   }
 
@@ -4437,7 +4477,7 @@
 
   function markPlayable(card) {
     const badge = card.querySelector && card.querySelector('.biliopt-restored-badge');
-    if (badge) badge.textContent = '🩹 已还原 · 可正常播放';
+    if (badge) badge.textContent = _t('badge.restoredPlayable');
   }
 
   function applyBackupLink(card, backup) {
@@ -4445,10 +4485,10 @@
     const link = card.querySelector && card.querySelector('a[href*="/video/"]');
     if (link && link.setAttribute) {
       link.setAttribute('href', 'https://www.bilibili.com/video/' + backup.bvid + '/');
-      link.setAttribute('title', '原视频已失效，点这里看补档：' + (backup.title || ''));
+      link.setAttribute('title', _t('badge.restoredBackupTip', { title: backup.title || '' }));
     }
     const badge = card.querySelector && card.querySelector('.biliopt-restored-badge');
-    if (badge) badge.textContent = '🩹 已还原 · 补档可看';
+    if (badge) badge.textContent = _t('badge.restoredBackup');
     if (card.setAttribute) card.setAttribute('data-biliopt-backup', backup.bvid);
   }
 
@@ -4474,7 +4514,7 @@
     if (!card.querySelector('.biliopt-restored-badge')) {
       const badge = document.createElement('span');
       badge.className = 'biliopt-restored-badge';
-      badge.textContent = '🩹 已还原';
+      badge.textContent = _t('badge.restored');
       card.appendChild(badge);
     }
     if (card.classList) card.classList.add('biliopt-restored');
@@ -4537,8 +4577,8 @@
     if (!isValidClusterId(cluster) || !takeExploreSlot(cluster)) return;
     const badge = document.createElement('span');
     badge.className = 'biliopt-explore-badge';
-    badge.textContent = '🧭 探索';
-    badge.title = '这一簇你还没怎么看，先给你一张试试；点开算一次反馈';
+    badge.textContent = _t('badge.explore');
+    badge.title = _t('badge.exploreTip');
     card.appendChild(badge);
     noteExplore('show', cluster);
     const link = card.querySelector('a[href*="/video/"]') || (card.closest && card.closest('a'));
@@ -4748,21 +4788,21 @@
     if (frame && frame.tags && frame.tags.length) {
       const m = frame.metrics || {};
       const bits = [];
-      if (m.letterbox !== null && m.letterbox !== undefined && m.letterbox > 0.06) bits.push('黑边 ' + Math.round(m.letterbox * 100) + '%');
-      if (m.stillShare !== null && m.stillShare !== undefined) bits.push('静止 ' + Math.round(m.stillShare * 100) + '%');
-      if (m.sat !== null && m.sat !== undefined) bits.push('饱和 ' + m.sat.toFixed(2));
-      if (m.edge !== null && m.edge !== undefined) bits.push('边缘 ' + m.edge.toFixed(2));
-      rows.push(['🎬 画面特征', frame.tags.join(' · ') + (bits.length ? '\n' + bits.join('　') : '')]);
+      if (m.letterbox !== null && m.letterbox !== undefined && m.letterbox > 0.06) bits.push(_t('insight.metric.letterbox', { pct: Math.round(m.letterbox * 100) }));
+      if (m.stillShare !== null && m.stillShare !== undefined) bits.push(_t('insight.metric.still', { pct: Math.round(m.stillShare * 100) }));
+      if (m.sat !== null && m.sat !== undefined) bits.push(_t('insight.metric.sat', { val: m.sat.toFixed(2) }));
+      if (m.edge !== null && m.edge !== undefined) bits.push(_t('insight.metric.edge', { val: m.edge.toFixed(2) }));
+      rows.push([_t('insight.row.frame'), frame.tags.join(' · ') + (bits.length ? '\n' + bits.join('　') : '')]);
     }
     if (summary && summary.bullets && summary.bullets.length) {
-      rows.push(['📝 速览', summary.bullets.join('\n')]);
+      rows.push([_t('insight.row.summary'), summary.bullets.join('\n')]);
     }
     // 简介全文一行：不截断。极长时只把字号调小，仍然把作者原话完整放出来。
     if (summary && summary.desc) {
       const cls = summary.descVeryLong
         ? 'biliopt-insight-desc biliopt-insight-desc--xxs'
         : (summary.descLong ? 'biliopt-insight-desc biliopt-insight-desc--sm' : 'biliopt-insight-desc');
-      rows.push(['📄 简介', summary.desc, cls]);
+      rows.push([_t('insight.row.desc'), summary.desc, cls]);
     }
     // 只显示真的有关系的：0% 的条目对用户是噪音
     const simVids = (similar && similar.videos ? similar.videos : []).filter(v => v.score >= 0.15);
@@ -4772,41 +4812,41 @@
       wrap.className = 'biliopt-insight-links';
       simVids.forEach((v, i) => {
         if (i) wrap.appendChild(document.createElement('br'));
-        const title = (v.rec && v.rec.title) || '(无标题)';
+        const title = (v.rec && v.rec.title) || _t('common.untitled');
         const href = videoHrefOf(v.rec);
-        const label = title.slice(0, 42) + '（' + Math.round(v.score * 100) + '%）';
+        const label = title.slice(0, 42) + _t('insight.simScore', { pct: Math.round(v.score * 100) });
         // 没有 bvid/url 的历史记录只能显示成文字，不给假链接
         wrap.appendChild(href ? insightLink(href, label, title) : (() => {
           const sp = document.createElement('span'); sp.textContent = label; return sp;
         })());
       });
-      rows.push(['🔎 相似的视频', '', '', wrap]);
+      rows.push([_t('insight.row.simVideos'), '', '', wrap]);
     }
     if (simUps.length) {
       const wrap = document.createElement('span');
       wrap.className = 'biliopt-insight-links';
       simUps.forEach((u, i) => {
         if (i) wrap.appendChild(document.createElement('br'));
-        const label = u.name + '（' + u.count + ' 条 · ' + Math.round(u.score * 100) + '%）';
-        wrap.appendChild(u.mid ? insightLink('https://space.bilibili.com/' + u.mid, label, '打开 ' + u.name + ' 的空间') : (() => {
+        const label = _t('insight.simUpLabel', { name: u.name, count: u.count, pct: Math.round(u.score * 100) });
+        wrap.appendChild(u.mid ? insightLink('https://space.bilibili.com/' + u.mid, label, _t('insight.openSpace', { name: u.name })) : (() => {
           const sp = document.createElement('span'); sp.textContent = label; return sp;
         })());
       });
-      rows.push(['👤 相似的 UP', '', '', wrap]);
+      rows.push([_t('insight.row.simUps'), '', '', wrap]);
     }
     const head = document.createElement('div');
     head.className = 'biliopt-insight-head';
-    head.textContent = '💡 本机速览';
+    head.textContent = _t('insight.head');
     const note = document.createElement('span');
     note.className = 'biliopt-insight-note';
-    note.textContent = '全部本机计算 · 不联网';
+    note.textContent = _t('insight.note');
     head.appendChild(note);
     box.appendChild(head);
 
     if (!rows.length) {
       const empty = document.createElement('div');
       empty.className = 'biliopt-insight-row';
-      empty.textContent = '暂时没有可显示的内容（语料不足时需要多看几个视频）。';
+      empty.textContent = _t('insight.empty');
       box.appendChild(empty);
       return box;
     }
@@ -4918,17 +4958,17 @@
       + 'display:flex;gap:8px;align-items:center;flex-wrap:wrap';
     const why = r.hits.filter(h => h.weight > 0).map(h => h.note).slice(0, 2).join(' / ');
     const label = document.createElement('span');
-    label.textContent = '🚫 疑似广告/刷屏（' + (why || '综合分偏高') + '，' + Math.round(r.score * 100) + '%）已折叠';
+    label.textContent = _t('spam.label', { why: why || _t('spam.whyDefault'), pct: Math.round(r.score * 100) });
     const show = document.createElement('button');
-    show.textContent = '展开';
+    show.textContent = _t('spam.expand');
     show.style.cssText = 'border:1px solid rgba(255,107,129,.6);border-radius:6px;padding:2px 8px;cursor:pointer;background:#fff;color:#d23b52;font-size:12px';
     show.addEventListener('click', () => {
       const hidden = body && body.style.display === 'none';
       if (body) body.style.display = hidden ? '' : 'none';
-      show.textContent = hidden ? '收起' : '展开';
+      show.textContent = hidden ? _t('spam.collapse') : _t('spam.expand');
     });
     const appeal = document.createElement('button');
-    appeal.textContent = '不是广告';
+    appeal.textContent = _t('spam.appeal');
     appeal.style.cssText = show.style.cssText;
     appeal.addEventListener('click', () => {
       if (body) body.style.display = '';
@@ -5046,12 +5086,14 @@
     videoTagEl.innerHTML = '';
     const label = document.createElement('span');
     label.className = 'biliopt-video-tags-label';
-    label.textContent = '🏷 本视频标签';
+    label.setAttribute('data-i18n', 'tags.head');
+    label.textContent = _t('tags.head');
     videoTagEl.appendChild(label);
     if (!tags.length) {
       const empty = document.createElement('span');
       empty.className = 'biliopt-video-tags-empty';
-      empty.textContent = '暂未获取到标签';
+      empty.setAttribute('data-i18n', 'tags.empty');
+      empty.textContent = _t('tags.empty');
       videoTagEl.appendChild(empty);
     } else {
       tags.forEach(t => {
@@ -5208,12 +5250,12 @@
     if (container.querySelector('.biliopt-tr-btn')) return;
     const btn = document.createElement('button');
     btn.className = 'biliopt-tr-btn';
-    btn.textContent = '🌐 译';
-    btn.title = '翻译为中文';
+    btn.textContent = _t('tr.btn');
+    btn.title = _t('tr.btnTip');
     btn.addEventListener('click', async () => {
       const src = getText().replace(/🌐.*$/, '').trim();
       if (!src) return;
-      btn.textContent = '翻译中…';
+      btn.textContent = _t('tr.busy');
       btn.disabled = true;
       try {
         const resp = await chrome.runtime.sendMessage({
@@ -5227,14 +5269,14 @@
             tdiv.className = 'biliopt-tr-text' + (opts.inline ? ' biliopt-tr-inline' : '');
             container.appendChild(tdiv);
           }
-          tdiv.textContent = '🌐 译文：' + t;
+          tdiv.textContent = _t('tr.prefix', { text: t });
           btn.textContent = '✅';
-          btn.title = '原文：' + src;
+          btn.title = _t('tr.origTip', { text: src });
         } else {
-          btn.textContent = '🌐 译';
+          btn.textContent = _t('tr.btn');
         }
       } catch (e) {
-        btn.textContent = '🌐 译';
+        btn.textContent = _t('tr.btn');
       }
       btn.disabled = false;
     });
@@ -5259,8 +5301,8 @@
       if (!text || text.length < 2) return;
       const btn = document.createElement('button');
       btn.className = 'biliopt-cmt-btn';
-      btn.textContent = '译';
-      btn.title = '翻译这条评论';
+      btn.textContent = _t('tr.cmtBtn');
+      btn.title = _t('tr.cmtBtnTip');
       btn.addEventListener('click', async () => {
         btn.textContent = '…';
         btn.disabled = true;
@@ -5279,10 +5321,10 @@
             tdiv.textContent = '🌐 ' + t;
             btn.textContent = '✅';
           } else {
-            btn.textContent = '译';
+            btn.textContent = _t('tr.cmtBtn');
           }
         } catch (e) {
-          btn.textContent = '译';
+          btn.textContent = _t('tr.cmtBtn');
         }
         btn.disabled = false;
       });
@@ -5333,7 +5375,7 @@
             if (r && r.translated && r.translated !== item.text) {
               item.el.setAttribute('data-original', item.text);
               item.el.textContent = r.translated;
-              item.el.title = '原文：' + item.text;
+              item.el.title = _t('tr.origTip', { text: item.text });
             }
           });
         }

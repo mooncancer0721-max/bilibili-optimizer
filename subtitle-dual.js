@@ -11,6 +11,31 @@
 
   var MODES = ['off', 'both', 'human', 'ai'];
   var MODE_LABEL = { off: '字幕关', both: '双语', human: '原文', ai: '中译' };
+  function _t(key, params) {
+    var X = root.XI18N;
+    if (X && typeof X.t === 'function') return X.t(key, params);
+    var fallback = {
+      'sub.mode.off': '字幕关',
+      'sub.mode.both': '双语',
+      'sub.mode.human': '原文',
+      'sub.mode.ai': '中译',
+      'sub.read': '读视频',
+      'sub.reading': '读取中…'
+    };
+    return fallback[key] || key;
+  }
+  function modeLabel(mode) {
+    if (mode === 'both') return _t('sub.mode.both');
+    if (mode === 'human') return _t('sub.mode.human');
+    if (mode === 'ai') return _t('sub.mode.ai');
+    return _t('sub.mode.off');
+  }
+  function syncModeLabels() {
+    MODE_LABEL.off = _t('sub.mode.off');
+    MODE_LABEL.both = _t('sub.mode.both');
+    MODE_LABEL.human = _t('sub.mode.human');
+    MODE_LABEL.ai = _t('sub.mode.ai');
+  }
 
   function cycleMode(cur) {
     var i = MODES.indexOf(cur);
@@ -495,8 +520,8 @@
     el.className = cls('dual');
     // 中文翻译行在前（上方突出显示），原文行在后（下方双语对照）
     el.innerHTML =
-      '<div class="' + cls('line') + ' ' + cls('ai') + '"><i>中译</i><span></span></div>' +
-      '<div class="' + cls('line') + ' ' + cls('human') + '"><i>原文</i><span></span></div>';
+      '<div class="' + cls('line') + ' ' + cls('ai') + '"><i>' + esc(_t('sub.tag.ai')) + '</i><span></span></div>' +
+      '<div class="' + cls('line') + ' ' + cls('human') + '"><i>' + esc(_t('sub.tag.orig')) + '</i><span></span></div>';
     host.appendChild(el);
     state.overlay = el;
     return el;
@@ -535,7 +560,7 @@
     if (!cue) {
       if (state.loading || asr.running || state.translating) {
         var waited = asr.t0 ? Math.round((Date.now() - asr.t0) / 1000) : 0;
-        var msg = state.statusText || (asr.running ? ('识别中… ' + waited + 's（读取音轨）') : '正在读取 B站视频字幕…');
+        var msg = state.statusText || (asr.running ? _t('sub.status.asrRunning', { sec: waited }) : _t('sub.status.loading'));
         if (state.mode === 'human') hText = msg;
         else aText = msg;
       } else if (state.error) {
@@ -599,20 +624,38 @@
   }
 
   function updateButtonsUi() {
+    syncModeLabels();
     if (state.btn) {
-      var modeText = 'CC ' + (MODE_LABEL[state.mode] || '字幕关');
+      var modeText = 'CC ' + modeLabel(state.mode);
       var ccLabel = state.btn.querySelector ? state.btn.querySelector('.biliopt-sub-cc-label') : null;
       if (ccLabel) ccLabel.textContent = modeText; else state.btn.textContent = modeText;
       state.btn.classList.toggle('on', state.mode !== 'off');
-      state.btn.title = '双语字幕：关 / 双语（中文+原文） / 原文 / 中译（点击切换）';
+      state.btn.title = _t('sub.ccTip');
     }
     if (state.readBtn) {
-      var readText = state.loading ? '读取中…' : '读视频';
+      var readText = state.loading ? _t('sub.reading') : _t('sub.read');
       var readLabel = state.readBtn.querySelector ? state.readBtn.querySelector('.biliopt-sub-read-label') : null;
       if (readLabel) readLabel.textContent = readText; else state.readBtn.textContent = readText;
       state.readBtn.classList.toggle('on', state.merged.length > 0 && state.mode !== 'off');
-      state.readBtn.title = '人工读取当前 B站视频（CC 字幕 / 音轨识别，非中文自动双语）';
+      state.readBtn.title = _t('sub.readTip');
     }
+  }
+
+  function refreshLocale() {
+    syncModeLabels();
+    updateButtonsUi();
+    if (state.overlay) {
+      if (state.source === 'danmaku') setTags(_t('sub.tag.aiDanmaku'), _t('sub.tag.orig'));
+      else if (state.lang === 'non-zh') {
+        setTags(state.source === 'asr' ? _t('sub.tag.aiAsr') : (state.source === 'file' ? _t('sub.tag.aiFile') : _t('sub.tag.ai')), _t('sub.tag.orig'));
+      } else {
+        setTags(state.source === 'asr' ? _t('sub.tag.voice') : _t('sub.tag.ai'), state.source === 'asr' ? _t('sub.tag.voice') : (state.source === 'file' ? _t('sub.tag.file') : _t('sub.tag.sub')));
+      }
+    }
+    var d = deps();
+    var v = d.video && d.video();
+    if (v) render(v.currentTime || 0);
+    notifyStatus();
   }
 
   function applyMode(mode, persist) {
@@ -648,7 +691,7 @@
     item.className = 'video-toolbar-left-item biliopt-sub-read-tool';
     item.setAttribute('role', 'button');
     item.setAttribute('tabindex', '0');
-    item.setAttribute('title', '人工读取当前 B站视频（CC 字幕 / 音轨识别，非中文自动双语）');
+    item.setAttribute('title', _t('sub.readTip'));
     var NS = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS ? document.createElementNS(NS, 'svg') : document.createElement('svg');
     svg.setAttribute('width', '36');
@@ -661,7 +704,7 @@
     svg.appendChild(path);
     var label = document.createElement('span');
     label.className = 'video-toolbar-item-text biliopt-sub-read-label';
-    label.textContent = state.loading ? '读取中…' : '读视频';
+    label.textContent = state.loading ? _t('sub.reading') : _t('sub.read');
     item.appendChild(svg);
     item.appendChild(label);
     wrap.appendChild(item);
@@ -684,7 +727,7 @@
     item.className = 'video-toolbar-left-item biliopt-sub-cc-tool';
     item.setAttribute('role', 'button');
     item.setAttribute('tabindex', '0');
-    item.setAttribute('title', '双语字幕：关 / 双语 / 原文 / 中译（点击切换）');
+    item.setAttribute('title', _t('sub.ccTipShort'));
     var NS = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS ? document.createElementNS(NS, 'svg') : document.createElement('svg');
     svg.setAttribute('width', '36');
@@ -701,7 +744,7 @@
     svg.appendChild(rect); svg.appendChild(txt);
     var label = document.createElement('span');
     label.className = 'video-toolbar-item-text biliopt-sub-cc-label';
-    label.textContent = 'CC ' + (MODE_LABEL[state.mode] || '字幕关');
+    label.textContent = 'CC ' + modeLabel(state.mode);
     item.appendChild(svg);
     item.appendChild(label);
     wrap.appendChild(item);
@@ -1005,9 +1048,9 @@
       if (!aiTexts) {
         var progSeq = (state._progSeq = (state._progSeq || 0) + 1);
         state.translating = true;
-        state.statusText = '检测到非中文，正在翻译为中文（双语）…';
+        state.statusText = _t('sub.status.translatingBi');
         state.merged = mergeTracks(state.cues, []);
-        setTags(sourceKind === 'asr' ? '中译·语音' : (sourceKind === 'file' ? '中译·导入' : '中译'), '原文');
+        setTags(sourceKind === 'asr' ? _t('sub.tag.aiAsr') : (sourceKind === 'file' ? _t('sub.tag.aiFile') : _t('sub.tag.ai')), _t('sub.tag.orig'));
         ensureOverlay();
         var vProg = d.video && d.video();
         if (vProg) render(vProg.currentTime || 0);
@@ -1021,7 +1064,7 @@
               state.merged[start + k].ai = sliceRes[k];
             }
           }
-          state.statusText = '正在翻译为中文（双语）' + Math.min(doneCount, state.cues.length) + '/' + state.cues.length + '…';
+          state.statusText = _t('sub.status.translatingBiProg', { done: Math.min(doneCount, state.cues.length), total: state.cues.length });
           var vv = d.video && d.video();
           if (vv) render(vv.currentTime || 0);
           notifyStatus();
@@ -1030,7 +1073,7 @@
         if (aiTexts && aiTexts.some(Boolean)) saveCachedAi(aiTexts, zhTarget);
       }
       state.merged = mergeTracks(state.cues, aiTexts || []);
-      setTags(sourceKind === 'asr' ? '中译·语音' : (sourceKind === 'file' ? '中译·导入' : '中译'), '原文');
+      setTags(sourceKind === 'asr' ? _t('sub.tag.aiAsr') : (sourceKind === 'file' ? _t('sub.tag.aiFile') : _t('sub.tag.ai')), _t('sub.tag.orig'));
       // 非中文自动切到双语显示（除非用户明确切了只看原文/只看中译）
       if (state.mode === 'off') {
         state.mode = 'both';
@@ -1040,19 +1083,19 @@
       var cachedF = opts.skipCache ? null : loadCachedAi(userTarget);
       if (!cachedF) {
         state.translating = true;
-        state.statusText = '正在翻译字幕…';
+        state.statusText = _t('sub.status.translating');
         notifyStatus();
         cachedF = await translateAll(state.cues, userTarget, null, langHint);
         state.translating = false;
         if (cachedF && cachedF.some(Boolean)) saveCachedAi(cachedF, userTarget);
       }
       state.merged = mergeTracks(state.cues, cachedF || []);
-      setTags('译文', '中文');
+      setTags(_t('sub.tag.tr'), _t('sub.tag.zh'));
     } else {
       state.merged = state.cues.map(function (c) {
         return { from: c.from, to: c.to, human: c.text, ai: '' };
       });
-      setTags(sourceKind === 'asr' ? '语音' : '中译', sourceKind === 'asr' ? '语音' : (sourceKind === 'file' ? '导入' : '字幕'));
+      setTags(sourceKind === 'asr' ? _t('sub.tag.voice') : _t('sub.tag.ai'), sourceKind === 'asr' ? _t('sub.tag.voice') : (sourceKind === 'file' ? _t('sub.tag.file') : _t('sub.tag.sub')));
     }
 
     state.statusText = '';
@@ -1124,23 +1167,23 @@
   function fallbackDanmaku() {
     var d = deps();
     if (!d.danmaku || !state.cid) {
-      state.error = '本视频无 CC 字幕，且未检测到可用弹幕/ASR';
+      state.error = _t('sub.err.noCcNoDanmakuAsr');
       return Promise.resolve(false);
     }
-    state.statusText = '无 CC 字幕，正在读取弹幕…';
+    state.statusText = _t('sub.status.danmaku');
     notifyStatus();
     return d.danmaku(state.cid).then(function (xml) {
       var list = parseDanmakuXml(xml);
       var cues = buildDanmakuCues(list);
       if (!cues.length) {
-        state.error = '本视频无 CC 字幕，也没有可用弹幕';
+        state.error = _t('sub.err.noCcNoDanmaku');
         return false;
       }
       state.cues = cues;
       state.lang = detectCuesLanguage(cues, 'zh');
       state.merged = cues.map(function (c) { return { from: c.from, to: c.to, human: '', ai: c.text }; });
       state.source = 'danmaku';
-      setTags('AI·弹幕', '原文');
+      setTags(_t('sub.tag.aiDanmaku'), _t('sub.tag.orig'));
       state.error = '';
       state.statusText = '';
       return true;
@@ -1153,7 +1196,7 @@
     if (state.loading && !opts.force) return;
     state.loading = true;
     state.error = '';
-    state.statusText = '正在读取 B站视频信息与 CC 字幕…';
+    state.statusText = _t('sub.status.loadingInfo');
     updateButtonsUi();
     ensureOverlay();
     notifyStatus();
@@ -1214,13 +1257,13 @@
       // 3. 退到弹幕兜底
       await fallbackDanmaku();
     } catch (e) {
-      state.error = '读取字幕失败：' + ((e && e.message) || e);
+      state.error = _t('sub.err.readFailed', { msg: (e && e.message) || e });
     } finally {
       state.loading = false;
       state.statusText = '';
       updateButtonsUi();
       if (!state.merged.length && !asr.running && state.mode !== 'off' && !state.error) {
-        state.error = '未读到 CC 字幕；可启动本机 ASR 或导入本地字幕';
+        state.error = _t('sub.err.noCcHint');
       }
       notifyStatus();
       log('subtitle dual:', state.mode, state.merged.length, state.error);
@@ -1256,7 +1299,7 @@
     stopAsr();
     var cues = parseSubtitleText(rawText, filename);
     if (!cues.length) {
-      state.error = '无法解析字幕文件（支持 .srt / .vtt / .ass / .bcc / .json / .lrc）';
+      state.error = _t('sub.err.parseFailed');
       ensureOverlay();
       if (state.overlay) state.overlay.style.display = '';
       notifyStatus();
@@ -1370,10 +1413,10 @@
     });
     if (trackIsNonZh || needTranslate.length) {
       state.lang = 'non-zh';
-      setTags('中译·语音', '原文');
+      setTags(_t('sub.tag.aiAsr'), _t('sub.tag.orig'));
     } else {
       state.lang = 'zh';
-      setTags('AI·语音', '语音');
+      setTags(_t('sub.tag.aiZhVoice'), _t('sub.tag.voice'));
     }
     state.source = 'asr';
     var d = deps();
@@ -1462,7 +1505,7 @@
       req = blobToBase64(blob).then(function (b64) {
         return d.asrTranscribeAudio(asrUrl(), b64, (blob && blob.type) || 'audio/webm', 'auto');
       }).then(function (res) {
-        if (!res) throw new Error('ASR 代理无响应');
+        if (!res) throw new Error(_t('sub.err.noProxyResp'));
         if (res.networkError) throw new Error(res.error || 'network error');
         if (!res.ok) {
           var errData = res.data || {};
@@ -1484,7 +1527,7 @@
         if (!segs.length) {
           asr.emptySlices = (asr.emptySlices || 0) + 1;
           if (asr.emptySlices >= 2 && !(state.cues && state.cues.length)) {
-            state.error = '未捕获到有效语音（可能是静音、纯音乐或浏览器跨域音频限制；建议点「读视频」走音轨直读）';
+            state.error = _t('sub.err.noSpeech');
           }
           notifyStatus();
           return;
@@ -1496,7 +1539,7 @@
         notifyStatus();
       })
       .catch(function (e) {
-        state.error = 'ASR 失败：' + ((e && e.message) || e) + '（服务在 ' + asrUrl() + '？）';
+        state.error = _t('sub.err.asrFail', { msg: (e && e.message) || e, url: asrUrl() });
         notifyStatus();
       })
       .then(function () { asr.busy = false; });
@@ -1516,7 +1559,7 @@
     try {
       rec = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 32000 });
     } catch (e) {
-      state.error = 'MediaRecorder 起不来：' + ((e && e.message) || e);
+      state.error = _t('sub.err.mediaRecorder', { msg: (e && e.message) || e });
       asr.running = false;
       return;
     }
@@ -1562,8 +1605,8 @@
       } catch (e) { /* ignore */ }
       if (tries >= 10) {
         state.error = v.muted
-          ? '音轨为空：视频处于静音状态，先点一下播放器取消静音'
-          : '音轨为空：取不到音频轨（可能是静音标签页或 DRM）';
+          ? _t('sub.err.muted')
+          : _t('sub.err.noAudioTrack');
         notifyStatus();
         return cb(null, 'none');
       }
@@ -1579,7 +1622,7 @@
     opts = opts || {};
     var d = deps();
     if ((!d.audioUrl && !d.audioUrls) || (asr.via === 'url' && asr.running)) return false;
-    state.statusText = '无 CC 字幕，正在直读视频音轨识别…';
+    state.statusText = _t('sub.status.directAsr');
     state.error = '';
     state.source = 'asr';
     asr.running = true;
@@ -1596,7 +1639,7 @@
           asr.running = false; asr.via = 'url'; asr.ok = cached.segs.length; asr.posted = 1;
           var cachedCues = shiftSegments(cached.segs, 0);
           await finalizeCues(cachedCues, cached.language || '', 'asr', null);
-          setTags(state.lang === 'non-zh' ? '中译·直读(缓存)' : 'AI·直读(缓存)', '原文');
+          setTags(state.lang === 'non-zh' ? _t('sub.tag.aiDirectCache') : _t('sub.tag.aiZhDirectCache'), _t('sub.tag.orig'));
           log('用缓存的直读字幕：' + cachedCues.length + ' 条');
           return;
         }
@@ -1611,7 +1654,7 @@
         if (!asr.running || mySeq !== asr.seq) return;
         if (!urls.length) {
           asr.running = false;
-          state.error = '取不到音轨直链，改用实时抓流识别';
+          state.error = _t('sub.err.noAudioUrl');
           notifyStatus();
           startAsr();
           return;
@@ -1638,7 +1681,7 @@
             asr.running = false;
             asr.serverDown = true;
             state.statusText = '';
-            state.error = '本视频无 CC 字幕，且本机 ASR 服务未启动（' + asrUrl() + '）——请启动 ASR 或点击导入字幕';
+            state.error = _t('sub.err.asrDown', { url: asrUrl() });
             notifyStatus();
             return;
           }
@@ -1646,7 +1689,7 @@
             if (!startRes.ok || !startRes.data || !startRes.data.job_id) {
               var sErr = (startRes.data && startRes.data.error) || ('HTTP ' + (startRes.status || 0));
               asr.running = false;
-              state.error = '直读启动失败：' + sErr + '，改用抓流';
+              state.error = _t('sub.err.directStartFail', { msg: sErr });
               notifyStatus();
               startAsr();
               return;
@@ -1659,7 +1702,7 @@
               if (!pollRes || pollRes.networkError) {
                 asr.running = false;
                 state.statusText = '';
-                state.error = '本机 ASR 轮询中断（' + asrUrl() + '）';
+                state.error = _t('sub.err.pollLost', { url: asrUrl() });
                 notifyStatus();
                 return;
               }
@@ -1667,7 +1710,7 @@
               var waited = Math.round((Date.now() - asr.t0) / 1000);
               if (!pollRes.ok) {
                 asr.running = false;
-                state.error = '直读任务查询失败：' + (pd.error || pollRes.status) + '，改用抓流';
+                state.error = _t('sub.err.pollFail', { msg: pd.error || pollRes.status });
                 notifyStatus();
                 startAsr();
                 return;
@@ -1680,16 +1723,16 @@
               }
               if (pd.status === 'error') {
                 asr.running = false;
-                state.error = '直读失败：' + (pd.error || 'unknown') + '，改用抓流';
+                state.error = _t('sub.err.directFail', { msg: pd.error || 'unknown' });
                 notifyStatus();
                 startAsr();
                 return;
               }
               state.statusText = pd.status === 'separating'
-                ? ('正在剥离伴奏提取纯人声… ' + waited + 's')
+                ? _t('sub.status.separating', { sec: waited })
                 : (pd.status === 'transcribing'
-                  ? ('正在识别视频语音… ' + waited + 's')
-                  : ('正在下载视频音轨… ' + waited + 's'));
+                  ? _t('sub.status.transcribing', { sec: waited })
+                  : _t('sub.status.downloading', { sec: waited }));
               var vPoll = d.video && d.video();
               if (vPoll) render(vPoll.currentTime || 0);
               notifyStatus();
@@ -1708,7 +1751,7 @@
               asr.running = false;
               asr.serverDown = true;
               state.statusText = '';
-              state.error = '本视频无 CC 字幕，且本机 ASR 服务未启动（' + asrUrl() + '）——请启动 ASR 或点击导入字幕';
+              state.error = _t('sub.err.asrDown', { url: asrUrl() });
               notifyStatus();
               return;
             }
@@ -1726,7 +1769,7 @@
               asr.running = false;
               asr.serverDown = true;
               state.statusText = '';
-              state.error = '本视频无 CC 字幕，且本机 ASR 服务未启动（' + asrUrl() + '）——请启动 ASR 或点击导入字幕';
+              state.error = _t('sub.err.asrDown', { url: asrUrl() });
               notifyStatus();
               return;
             }
@@ -1737,7 +1780,7 @@
         }
         if (!rspOk || !j || j.error) {
           asr.running = false;
-          state.error = '直读失败：' + ((j && j.error) || rspStatus) + '，改用抓流';
+          state.error = _t('sub.err.directFail', { msg: (j && j.error) || rspStatus });
           notifyStatus();
           startAsr();
           return;
@@ -1748,7 +1791,7 @@
         asr.running = false; asr.via = 'url'; asr.ok = segs.length; asr.posted = 1;
         if (!segs.length) {
           state.statusText = '';
-          state.error = '音轨识别结果为空（可能是纯音乐或无语音）';
+          state.error = _t('sub.err.directEmpty');
           notifyStatus();
           return;
         }
@@ -1756,17 +1799,17 @@
         var cues = shiftSegments(segs, 0);
         if (!cues.length) {
           state.statusText = '';
-          state.error = '音轨识别结果为空（可能是纯音乐或无语音）';
+          state.error = _t('sub.err.directEmpty');
           notifyStatus();
           return;
         }
         await finalizeCues(cues, j.language || '', 'asr', null, { skipCache: !!opts.skipCache });
-        setTags(state.lang === 'non-zh' ? '中译·直读' : 'AI·直读', '原文');
+        setTags(state.lang === 'non-zh' ? _t('sub.tag.aiDirect') : _t('sub.tag.aiZhDirect'), _t('sub.tag.orig'));
         log('直读音频完成：' + cues.length + ' 条，语言 ' + (j.language || state.lang) + '，耗时 ' + (j.elapsed || '?') + 's');
       } catch (e) {
         if (mySeq !== asr.seq) return;
         asr.running = false;
-        state.error = '直读异常：' + ((e && e.message) || e) + '，改用抓流';
+        state.error = _t('sub.err.directErr', { msg: (e && e.message) || e });
         notifyStatus();
         startAsr();
       }
@@ -1779,11 +1822,11 @@
     asr.t0 = Date.now();
     var d = deps();
     var v = d.video && d.video();
-    if (!v) { state.error = '没找到 video 元素'; notifyStatus(); return; }
+    if (!v) { state.error = _t('sub.err.noVideo'); notifyStatus(); return; }
     if (!v.captureStream && !(root.AudioContext || root.webkitAudioContext)) {
-      state.error = '本机不支持 captureStream / WebAudio，取不到音轨'; notifyStatus(); return;
+      state.error = _t('sub.err.noCapture'); notifyStatus(); return;
     }
-    state.statusText = '正在抓取播放音轨…';
+    state.statusText = _t('sub.status.capturing');
     if (!state.error) state.error = '';
     notifyStatus();
     asrTapTracks(v, function (stream, via) {
@@ -1795,7 +1838,7 @@
       asr.posted = 0; asr.ok = 0; asr.via = via;
       sliceOnce(stream);
       ensureOverlay();
-      setTags(via === 'webaudio' ? 'AI·语音(旁路)' : 'AI·语音', '原文');
+      setTags(via === 'webaudio' ? _t('sub.tag.aiZhVoiceBypass') : _t('sub.tag.aiZhVoice'), _t('sub.tag.orig'));
       notifyStatus();
       log('asr 开始切片，端点', asrUrl(), '取音轨方式', via, '起始偏移', asr.offset);
     });
@@ -1810,7 +1853,7 @@
   }
 
   var api = {
-    MODES: MODES, MODE_LABEL: MODE_LABEL, cycleMode: cycleMode,
+    MODES: MODES, MODE_LABEL: MODE_LABEL, cycleMode: cycleMode, refreshLocale: refreshLocale,
     isChineseText: isChineseText, isCantoneseText: isCantoneseText, isHokkienText: isHokkienText, detectCuesLanguage: detectCuesLanguage, isMusicTitle: isMusicTitle,
     parseSubtitleBody: parseSubtitleBody, parseSubtitleText: parseSubtitleText,
     normalizeCues: normalizeCues, pickTrack: pickTrack, pickTracksPair: pickTracksPair,

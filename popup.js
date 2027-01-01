@@ -2,15 +2,35 @@
 (function () {
   'use strict';
 
+  const I18N = globalThis.XI18N;
+  const _t = (key, params) => (I18N && I18N.t ? I18N.t(key, params) : key);
+
   let settings = null;
+  let syncing = false;
 
   async function load() {
+    if (I18N && I18N.init) await I18N.init();
+    if (I18N && I18N.applyDom) I18N.applyDom(document);
+    const langSel = document.getElementById('ui-lang');
+    if (I18N && I18N.bindLangSelect && langSel) I18N.bindLangSelect(langSel);
+    if (I18N && I18N.onChange) {
+      I18N.onChange(() => {
+        if (I18N.applyDom) I18N.applyDom(document);
+        updateSyncBtnText();
+        if (settings) render();
+      });
+    }
     try {
       const resp = await chrome.runtime.sendMessage({ type: 'getSettings' });
       if (resp && resp.ok) settings = resp.settings;
     } catch (e) { /* 忽略 */ }
     if (!settings) settings = {};
     render();
+  }
+
+  function updateSyncBtnText() {
+    const btn = document.getElementById('btn-sync');
+    if (btn) btn.textContent = syncing ? _t('popup.btn.syncing') : _t('popup.btn.sync');
   }
 
   function render() {
@@ -26,13 +46,13 @@
     const sync = document.getElementById('stat-sync');
     const biliList = settings.biliBlacklist || [];
     if (biliList.length > 0) {
-      sync.textContent = biliList.length + '人';
+      sync.textContent = _t('popup.sync.count', { n: biliList.length });
       sync.style.color = '#0b7a53';
     } else if (settings.syncBiliBlacklist) {
-      sync.textContent = '未同步';
+      sync.textContent = _t('popup.sync.unsynced');
       sync.style.color = '#b45309';
     } else {
-      sync.textContent = '已关闭';
+      sync.textContent = _t('popup.sync.off');
       sync.style.color = '#6b7485';
     }
 
@@ -62,9 +82,9 @@
       settings.homeOptimize[key] = el.checked;
       try {
         await chrome.runtime.sendMessage({ type: 'saveSettings', settings: { homeOptimize: settings.homeOptimize } });
-        showHint(el.checked ? '已开启' : '已关闭');
+        showHint(el.checked ? _t('common.enabled') : _t('common.disabled'));
       } catch (err) {
-        showHint('保存失败: ' + err.message);
+        showHint(_t('common.saveFailedMsg', { msg: err.message }));
         el.checked = !el.checked;
       }
     });
@@ -75,32 +95,34 @@
     settings.enabled = e.target.checked;
     try {
       await chrome.runtime.sendMessage({ type: 'saveSettings', settings: { enabled: settings.enabled } });
-      showHint(settings.enabled ? '✅ 插件已启用' : '⏸ 插件已停用');
+      showHint(settings.enabled ? _t('popup.hint.enabled') : _t('popup.hint.disabled'));
     } catch (err) {
-      showHint('保存失败: ' + err.message);
+      showHint(_t('common.saveFailedMsg', { msg: err.message }));
     }
   });
 
   // 同步B站黑名单
   document.getElementById('btn-sync').addEventListener('click', async () => {
     const btn = document.getElementById('btn-sync');
-    btn.textContent = '同步中…';
+    syncing = true;
+    updateSyncBtnText();
     btn.disabled = true;
-    showHint('正在读取B站账号黑名单…');
+    showHint(_t('popup.hint.syncing'));
     try {
       const resp = await chrome.runtime.sendMessage({ type: 'syncBiliBlacklist' });
       if (resp && resp.ok) {
         settings.biliBlacklist = resp.list;
         await chrome.runtime.sendMessage({ type: 'saveSettings', settings: { biliBlacklist: resp.list } });
-        showHint('✅ 已同步 ' + resp.list.length + ' 位拉黑用户');
+        showHint(_t('popup.hint.synced', { n: resp.list.length }));
         render();
       } else {
-        showHint('⚠ ' + (resp && resp.error ? resp.error : '同步失败，请确认已登录B站'));
+        showHint(_t('popup.hint.syncFail', { msg: resp && resp.error ? resp.error : _t('popup.hint.syncFailDefault') }));
       }
     } catch (err) {
-      showHint('⚠ 同步失败: ' + err.message);
+      showHint(_t('popup.hint.syncFailErr', { msg: err.message }));
     }
-    btn.textContent = '同步B站黑名单';
+    syncing = false;
+    updateSyncBtnText();
     btn.disabled = false;
   });
 

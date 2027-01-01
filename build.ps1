@@ -1,4 +1,4 @@
-﻿<#
+<#
   打包脚本 —— 生成可直接上传商店 / 直接拖进 chrome://extensions 的 zip
 
   用法（在本目录下）：
@@ -22,7 +22,18 @@ if (-not (Test-Path $manifestPath)) { throw "找不到 manifest.json：$manifest
 
 $manifest = Get-Content $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $version = $manifest.version
-$slug = ($manifest.name -replace '[\\/:*?"<>|\s]', '-')
+$displayName = $manifest.name
+if ($displayName -match '^__MSG_(.+)__$' -and $manifest.default_locale) {
+  $msgKey = $Matches[1]
+  $msgPath = Join-Path (Join-Path (Join-Path $root "_locales") $manifest.default_locale) "messages.json"
+  if (Test-Path $msgPath) {
+    $msgs = Get-Content $msgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($msgs.$msgKey -and $msgs.$msgKey.message) {
+      $displayName = $msgs.$msgKey.message
+    }
+  }
+}
+$slug = ($displayName -replace '[\\/:*?"<>|\s]', '-')
 
 if (-not [System.IO.Path]::IsPathRooted($OutDir)) { $OutDir = Join-Path $root $OutDir }
 if (-not (Test-Path $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Force | Out-Null }
@@ -53,9 +64,9 @@ if (Test-Path $iconDir) {
 }
 
 
-# 运行时会读到的子目录（ML 内核、DL 权重）：manifest 里引用了 ml/interest-ml.js，
-# 顶层 *.js 的通配抓不到它，漏打进去扩展一装就废。测试脚本和训练用的 .py 不进包。
-foreach ($dirName in @("ml", "dl", "assets")) {
+# 运行时会读到的子目录（ML 内核、DL 权重、多语言资源）：manifest 里引用了 ml/interest-ml.js 与 _locales，
+# 顶层通配抓不到它们，漏打进去扩展一装就废。测试脚本和训练用的 .py 不进包。
+foreach ($dirName in @("ml", "dl", "assets", "_locales")) {
   $dir = Join-Path $root $dirName
   if (Test-Path $dir) {
     $files += Get-ChildItem $dir -Recurse -File | Where-Object {
