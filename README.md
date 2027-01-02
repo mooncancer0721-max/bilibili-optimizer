@@ -6,7 +6,7 @@
 
 **本地优先 · 零上传 · 推荐流净化 · 本地兴趣聚类 · 失效视频补档 · 免 Key 双语字幕翻译**
 
-[![Release v4.0.0](https://img.shields.io/badge/Release-v4.0.0-1A73E8.svg?logo=github)](https://github.com/mooncancer0721-max/bilibili-optimizer/releases/tag/v4.0.0)
+[![Release v4.0.1](https://img.shields.io/badge/Release-v4.0.1-1A73E8.svg?logo=github)](https://github.com/mooncancer0721-max/bilibili-optimizer/releases/tag/v4.0.1)
 [![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-EA4335.svg)](LICENSE)
 ![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4.svg?logo=googlechrome&logoColor=white)
 ![Tech: Local ML + Google Translate](https://img.shields.io/badge/Stack-Local%20ML%20%7C%20M3%20UI-FBBC05.svg)
@@ -24,7 +24,7 @@
 
 ## Language / 语言 / 言語
 
-扩展界面支持 **简体中文（`zh-CN`）**、**English（`en`）** 与 **日本語（`ja`）** 实时切换：
+扩展界面支持 **简体中文（`zh-CN`）**、**繁體中文（`zh-TW`）**、**English（`en`）** 与 **日本語（`ja`）** 实时切换：
 
 - **默认模式**：`跟随浏览器 / Follow browser / ブラウザに従う`（`auto`，自动检测浏览器界面语言，未识别时默认 `en`，无浏览器语言环境时回退 `zh-CN`）。
 - **切换入口**：工具栏弹窗快捷开关区下拉框、设置页顶栏语言下拉框、B站页面悬浮面板内的 `中 / EN / 日` 分段胶囊。
@@ -79,13 +79,13 @@ UI 全面对齐官方 **Google Material Design 3 浅色毛玻璃**视觉规范�
 
 ### 方式一：下载开箱即用版本（推荐）
 
-1. 前往 **[GitHub Releases（v4.0.0）](https://github.com/mooncancer0721-max/bilibili-optimizer/releases/tag/v4.0.0)** 下载压缩包（`B.-v4.0.0.zip`）。
+1. 前往 **[GitHub Releases（v4.0.1）](https://github.com/mooncancer0721-max/bilibili-optimizer/releases/tag/v4.0.1)** 下载压缩包（`B.-v4.0.1.zip`）。
 2. 将压缩包解压到一个固定目录（注意：根目录应直接包含 `manifest.json`）。
 3. 打开 Chrome，访问 `chrome://extensions/`，开启右上角 **「开发者模式」**。
 4. 点击 **「加载已解压的扩展程序」**，选择刚刚解压的文件夹。
 5. 打开 B 站（`bilibili.com`），点击工具栏图标即可使用。
 
-> **提示**：GitHub Release 附件名会自动过滤中文字符显示为 `B.-v4.0.0.zip`，包内文件结构完整无损。
+> **提示**：GitHub Release 附件名会自动过滤中文字符显示为 `B.-v4.0.1.zip`，包内文件结构完整无损。
 
 ### 方式二：从源码克隆与本地打包
 
@@ -94,7 +94,7 @@ UI 全面对齐官方 **Google Material Design 3 浅色毛玻璃**视觉规范�
 git clone https://github.com/mooncancer0721-max/bilibili-optimizer.git
 cd bilibili-optimizer
 
-# 2. 打包生成 dist/B站优化助手-v4.0.0.zip（不含 tests/、build.ps1 与任何备份）
+# 2. 打包生成 dist/B站优化助手-v4.0.1.zip（不含 tests/、build.ps1 与任何备份）
 powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
 ```
 
@@ -165,7 +165,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
 
 ```text
 .
-├── manifest.json                  # MV3 清单（v4.0.0）
+├── manifest.json                  # MV3 清单（v4.0.1）
 ├── i18n.js                        # 统一多语言运行时（zh-CN / en / ja）
 ├── _locales/                      # Chrome 扩展名称与简介本地化资源
 ├── background.js                  # 设置读写、双通道翻译、审校与本地恢复钩子
@@ -206,7 +206,7 @@ node ml/insight-test.js
 node ml/tr-acg-enhance-test.js
 node ml/tr-yue-enhance-test.js
 
-# 打包发布 ZIP（输出 dist/B站优化助手-v4.0.0.zip）
+# 打包发布 ZIP（输出 dist/B站优化助手-v4.0.1.zip）
 powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
 ```
 
@@ -248,6 +248,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
 
 ## 近期更新日志（Changelog）
 
+- **`v4.0.1`**：新增繁體中文（`zh-TW`）界面支持与 `_locales/zh_TW/messages.json`，自动识别 `zh-TW`/`zh-HK`/`zh-MO`/`zh-Hant`；悬浮胶囊升级为 `简 / 繁 / EN / 日`。
 - **`v4.0.0`**：新增简体中文 / English / 日本語 三语界面切换（含 `_locales`、弹窗/设置页下拉框、悬浮面板分段胶囊及全页实时同步）。
 - **`v3.9.7`**：新增可选本地备份幂等无损合并恢复机制（`recovery/` 不进发布包）。
 - **`v3.9.6`**：UI 全面升级为 Google Material Design 3 浅色毛玻璃 + 无边框四色折纸小电视新图标。

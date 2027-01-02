@@ -1,5 +1,11 @@
 ﻿> **版本号递进规则**：小改动末位 +1（满十进位，如 `1.9.9 → 1.10.0`）；中等改动中间位 +1、末位归零（`3.0.4 → 3.1.0`）；大改动第一位 +1、后两位归零（`3.1.0 → 4.0.0`）。每次改代码必须同步更新 `manifest.json` 与本文件。
 
+## v4.0.1 — 新增繁體中文（`zh-TW`）界面语言支持
+
+- **四语界面实时切换（`zh-CN` / `zh-TW` / `en` / `ja`）**：`i18n.js` 新增完整 `zh-TW` 词典（OpenCC `s2twp` 转换 + 台湾常用 UI 术语润色，保持全部键集合与 `{placeholder}` 占位符一致）；`detectBrowserLang()` 自动将 `zh-TW` / `zh-HK` / `zh-MO` / `zh-Hant` 识别为 `zh-TW`。
+- **扩展清单本地化**：新增 `_locales/zh_TW/messages.json`（与 `zh_CN` / `en` / `ja` 键集合完全对齐）；弹窗/设置页下拉选择器新增「繁體中文」，悬浮面板胶囊切换器升级为 `简 / 繁 / EN / 日`。
+- 更新 `tests/i18n-test.js` 覆盖四语键一致性、占位符一致性与繁简自动识别；manifest、popup、options、README、CHANGELOG 同步为 `4.0.1`。
+
 ## v4.0.0 — 新增简体中文 / English / 日本語 三语界面切换
 
 - **统一多语言运行时（`i18n.js`）**：新增零 `.innerHTML` 的纯 IIFE 多语言模块 `globalThis.XI18N`，内置 `zh-CN`、`en`、`ja` 三套完整词典（键集合与 `{placeholder}` 占位符严格一致），偏好保存于 `chrome.storage.local` 的 `uiLang`（默认 `auto` 跟随浏览器语言），并通过 `chrome.storage.onChanged` 在弹窗、设置页与所有已打开的 B 站标签页间实时同步切换。

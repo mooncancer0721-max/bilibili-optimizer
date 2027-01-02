@@ -87,8 +87,8 @@ async function run() {
   const XI18N = require(i18nPath);
 
   await check('1. 导出契约完整（LANGS / DICTS / API 方法）', () => {
-    assert.deepStrictEqual(XI18N.LANGS, ['zh-CN', 'en', 'ja']);
-    assert.deepStrictEqual(XI18N.SETTING_VALUES, ['auto', 'zh-CN', 'en', 'ja']);
+    assert.deepStrictEqual(XI18N.LANGS, ['zh-CN', 'zh-TW', 'en', 'ja']);
+    assert.deepStrictEqual(XI18N.SETTING_VALUES, ['auto', 'zh-CN', 'zh-TW', 'en', 'ja']);
     assert.strictEqual(XI18N.STORAGE_KEY, 'uiLang');
     for (const fn of ['t', 'resolveLang', 'getLang', 'getSetting', 'setLang', 'init', 'onChange', 'applyDom', 'syncLangSelect', 'bindLangSelect', 'buildLangPills', 'detectBrowserLang']) {
       assert.strictEqual(typeof XI18N[fn], 'function', '缺少导出函数 ' + fn);
@@ -114,11 +114,11 @@ async function run() {
     }
   });
 
-  await check('3. 每个词条的 {placeholder} 变量集合在三语间完全一致', () => {
+  await check('3. 每个词条的 {placeholder} 变量集合在四语间完全一致', () => {
     const zh = XI18N.DICTS['zh-CN'];
     for (const k of Object.keys(zh)) {
       const base = extractPlaceholderSet(zh[k]);
-      for (const lang of ['en', 'ja']) {
+      for (const lang of ['zh-TW', 'en', 'ja']) {
         const cur = extractPlaceholderSet(XI18N.DICTS[lang][k]);
         assert.deepStrictEqual(cur, base, `占位符不一致 ${lang}.${k}: ${JSON.stringify(cur)} vs ${JSON.stringify(base)}`);
       }
@@ -139,7 +139,10 @@ async function run() {
 
   await check('5. resolveLang() 语言映射规则（含 headless 默认 zh-CN）', () => {
     assert.strictEqual(loadI18nInVm({ uiLang: 'zh-CN' }).XI18N.resolveLang('auto'), 'zh-CN');
-    assert.strictEqual(loadI18nInVm({ uiLang: 'zh-TW' }).XI18N.resolveLang('auto'), 'zh-CN');
+    assert.strictEqual(loadI18nInVm({ uiLang: 'zh-SG' }).XI18N.resolveLang('auto'), 'zh-CN');
+    assert.strictEqual(loadI18nInVm({ uiLang: 'zh-TW' }).XI18N.resolveLang('auto'), 'zh-TW');
+    assert.strictEqual(loadI18nInVm({ uiLang: 'zh-HK' }).XI18N.resolveLang('auto'), 'zh-TW');
+    assert.strictEqual(loadI18nInVm({ uiLang: 'zh-Hant' }).XI18N.resolveLang('auto'), 'zh-TW');
     assert.strictEqual(loadI18nInVm({ uiLang: 'ja-JP' }).XI18N.resolveLang('auto'), 'ja');
     assert.strictEqual(loadI18nInVm({ uiLang: 'en-US' }).XI18N.resolveLang('auto'), 'en');
     assert.strictEqual(loadI18nInVm({ uiLang: 'fr-FR' }).XI18N.resolveLang('auto'), 'en');
@@ -228,7 +231,7 @@ async function run() {
     }
   });
 
-  await check('10. _locales/{zh_CN,en,ja}/messages.json 合法、键一致且覆盖 manifest 所有 __MSG_*__', () => {
+  await check('10. _locales/{zh_CN,zh_TW,en,ja}/messages.json 合法、键一致且覆盖 manifest 所有 __MSG_*__', () => {
     const manifestRaw = fs.readFileSync(path.join(pluginDir, 'manifest.json'), 'utf8');
     const manifest = JSON.parse(manifestRaw);
     const msgRefs = [];
@@ -237,7 +240,7 @@ async function run() {
     assert.ok(uniqueRefs.length >= 3, 'manifest 应至少引用 3 个 __MSG_*__');
 
     let baseKeys = null;
-    for (const loc of ['zh_CN', 'en', 'ja']) {
+    for (const loc of ['zh_CN', 'zh_TW', 'en', 'ja']) {
       const p = path.join(pluginDir, '_locales', loc, 'messages.json');
       assert.ok(fs.existsSync(p), '缺少 ' + p);
       const obj = JSON.parse(fs.readFileSync(p, 'utf8'));
